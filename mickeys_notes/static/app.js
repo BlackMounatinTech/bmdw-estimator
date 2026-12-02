@@ -94,6 +94,34 @@ async function loadDay(day) {
   }
 }
 
+// BMT tier completion: a stretch MAX includes its paired MIN in this list only.
+function bmtTier(task) {
+  if (!task || typeof task.id !== 'string' || !task.id.startsWith('bmt-crm-') || task.source !== 'bmt-crm') return null;
+  const meta = task.bmt_priority;
+  if (!meta || !['main','main_max','support','support_max'].includes(meta.key)
+      || !['day','week','month'].includes(meta.horizon) || typeof meta.period !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(meta.period)) return null;
+  const day = new Date(meta.period + 'T12:00:00Z');
+  if (!Number.isFinite(day.getTime()) || day.toISOString().slice(0,10) !== meta.period
+      || (meta.horizon === 'week' && day.getUTCDay() !== 1) || (meta.horizon === 'month' && day.getUTCDate() !== 1)) return null;
+  return {horizon:meta.horizon, period:meta.period, family:meta.key.replace(/_max$/, ''), max:meta.key.endsWith('_max')};
+}
+function setTaskDone(tasks, task, done, completedOn) {
+  const set = (item, value) => {
+    if (value) { if (!item.done || !item.completed_on) item.completed_on = completedOn; }
+    else { delete item.completed_on; delete item.completion_date_unknown; }
+    item.done = value;
+  };
+  set(task, done);
+  const tier = bmtTier(task);
+  if (!tier || (tier.max ? !done : done)) return;
+  const partners = tasks.filter(item => {
+    const other = bmtTier(item);
+    return other && other.max !== tier.max && other.horizon === tier.horizon && other.period === tier.period && other.family === tier.family;
+  });
+  if (partners.length === 1) set(partners[0], done);
+}
+// End BMT tier completion.
+
 function taskEntries() {
   const order = new Map((state.taskOrder || []).map((id, index) => [id, index]));
   return state.lists.flatMap(list => list.tasks.map(task => ({list, task})))
@@ -126,7 +154,7 @@ function renderTasks() {
     const number = el('span', {className: 'task-number', textContent: index + 1 + '.'});
     const checkbox = el('input', {type: 'checkbox', checked: task.done});
     checkbox.setAttribute('aria-label', 'Complete ' + task.text);
-    checkbox.onchange = () => { task.done = checkbox.checked; if (task.done) task.completed_on = localDate(); else delete task.completed_on; changed(); renderTasks(); };
+    checkbox.onchange = () => { setTaskDone(taskEntries().map(entry => entry.task), task, checkbox.checked, localDate()); changed(); renderTasks(); };
     const text = el('span', {className: 'task-text', textContent: task.text});
     const remove = el('button', {type: 'button', className: 'remove', textContent: '×', onclick: () => {
       if (!window.confirm('Confirm delete?\n\n' + task.text)) return;

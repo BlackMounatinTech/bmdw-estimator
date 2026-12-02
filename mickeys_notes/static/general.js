@@ -32,8 +32,38 @@ async function save() {
   await saving; if (dirty && !failed) return save();
 }
 function orderedTasks(tasks) { return [...tasks.filter(t => !t.done), ...tasks.filter(t => t.done)]; }
+// BMT tier completion: a stretch MAX includes its paired MIN in this list only.
+function bmtTier(task) {
+  if (!task || typeof task.id !== 'string' || !task.id.startsWith('bmt-crm-') || task.source !== 'bmt-crm') return null;
+  const meta = task.bmt_priority;
+  if (!meta || !['main','main_max','support','support_max'].includes(meta.key)
+      || !['day','week','month'].includes(meta.horizon) || typeof meta.period !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(meta.period)) return null;
+  const day = new Date(meta.period + 'T12:00:00Z');
+  if (!Number.isFinite(day.getTime()) || day.toISOString().slice(0,10) !== meta.period
+      || (meta.horizon === 'week' && day.getUTCDay() !== 1) || (meta.horizon === 'month' && day.getUTCDate() !== 1)) return null;
+  return {horizon:meta.horizon, period:meta.period, family:meta.key.replace(/_max$/, ''), max:meta.key.endsWith('_max')};
+}
+function setTaskDone(tasks, task, done, completedOn) {
+  const set = (item, value) => {
+    if (value) { if (!item.done || !item.completed_on) item.completed_on = completedOn; }
+    else { delete item.completed_on; delete item.completion_date_unknown; }
+    item.done = value;
+  };
+  set(task, done);
+  const tier = bmtTier(task);
+  if (!tier || (tier.max ? !done : done)) return;
+  const partners = tasks.filter(item => {
+    const other = bmtTier(item);
+    return other && other.max !== tier.max && other.horizon === tier.horizon && other.period === tier.period && other.family === tier.family;
+  });
+  if (partners.length === 1) set(partners[0], done);
+}
+// End BMT tier completion.
+
 function toggleTask(task, done) {
-  content.tasks = content.tasks.filter(t => t.id !== task.id); task.done = done; if (done) { const d = new Date(); task.completed_on = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; } else delete task.completed_on;
+  const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  setTaskDone(content.tasks, task, done, today);
+  content.tasks = content.tasks.filter(t => t.id !== task.id);
   if (done) content.tasks.push(task); else content.tasks.unshift(task);
   changed(); render();
 }

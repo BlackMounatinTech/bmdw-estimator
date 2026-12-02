@@ -7,6 +7,8 @@ from datetime import date, datetime, timedelta, timezone
 PERIODS = ('today', 'tomorrow', 'week', 'month')
 LEDGER = 'bmt_priority_ledger'
 MAX_TEXT = 500
+TASK_KEYS = ('main', 'main_max', 'support', 'support_max')
+MAX_TASKS = len(TASK_KEYS)
 
 
 def validate(payload, today):
@@ -30,15 +32,15 @@ def validate(payload, today):
         if not isinstance(value, dict) or set(value) != {'period', 'tasks'} or value['period'] != expected[name].isoformat():
             raise ValueError('Use the actual date, Monday or first day of the month for each period.')
         tasks = value['tasks']
-        if not isinstance(tasks, list) or len(tasks) > 2:
-            raise ValueError('Keep at most two BMT priorities in each period.')
+        if not isinstance(tasks, list) or len(tasks) > MAX_TASKS:
+            raise ValueError('Keep at most four BMT priorities in each period.')
         seen, items = set(), []
         for task in tasks:
             if not isinstance(task, dict) or set(task) != {'key', 'text'}:
                 raise ValueError('Each priority needs only its stable key and text.')
             key, text = task['key'], task['text']
-            if not isinstance(key, str) or key not in ('main', 'support') or key in seen:
-                raise ValueError('Use main and support at most once in each period.')
+            if not isinstance(key, str) or key not in TASK_KEYS or key in seen:
+                raise ValueError('Use main, main_max, support and support_max at most once in each period.')
             if (not isinstance(text, str) or not 6 <= len(text) <= MAX_TEXT
                     or text != text.strip() or not text.startswith('BMT: ')
                     or not text[5:].strip() or re.search(r'[\x00-\x1f\x7f]', text)):
@@ -166,23 +168,38 @@ def apply_plan(con, payload, today):
                     counts[name]['skipped'] += 1
                     continue
                 occupied = sum(1 for item in _tasks(ref, doc['content']) if item.get('id') in ledger and not item.get('done'))
-                if occupied >= 2:
+                if occupied >= MAX_TASKS:
                     # A moved-in managed task uses a slot; do not displace it or personal tasks.
                     counts[name]['skipped'] += 1
                     continue
                 task = {'id': ident, 'text': wanted['text'], 'done': False, 'source': 'bmt-crm',
                         'bmt_priority': {'period': value['period'], 'horizon': horizon, 'key': wanted['key']}}
+                minimum_id = task_id(horizon, value['period'], wanted['key'].removesuffix('_max')) if wanted['key'].endswith('_max') else None
+                def is_minimum(item):
+                    return (item.get('id') == minimum_id and item.get('source') == 'bmt-crm'
+                            and item.get('bmt_priority') == {'period': value['period'], 'horizon': horizon, 'key': wanted['key'].removesuffix('_max')})
+                def insert(items):
+                    paired = next((index for index, item in enumerate(items) if minimum_id and is_minimum(item)), None)
+                    items.insert(len(items) if paired is None else paired + 1, task)
                 if horizon == 'day':
                     content = doc['content']
-                    group = next((item for item in content['lists'] if item['id'] == 'bmt-priorities-' + value['period']), None)
+                    group = next((item for item in content['lists'] if minimum_id and any(is_minimum(existing) for existing in item['tasks'])), None)
+                    if group is None:
+                        group = next((item for item in content['lists'] if item['id'] == 'bmt-priorities-' + value['period']), None)
                     if group is None:
                         group = {'id': 'bmt-priorities-' + value['period'], 'title': 'BMT priorities', 'priority': 'High', 'tasks': []}
                         content['lists'].append(group)
-                    group['tasks'].append(task)
+                    insert(group['tasks'])
                     if 'taskOrder' in content:
-                        content['taskOrder'] = list(content['taskOrder']) + [ident]
+                        order = list(content['taskOrder'])
+                        paired = minimum_id if any(is_minimum(item) for item in _tasks(ref, content)) else None
+                        # If MIN already uses natural fallback order, let its new MAX
+                        # do the same rather than move MAX ahead of that MIN.
+                        if paired is None or paired in order:
+                            order.insert(order.index(paired) + 1 if paired in order else len(order), ident)
+                        content['taskOrder'] = order
                 else:
-                    doc['content']['tasks'].append(task)
+                    insert(doc['content']['tasks'])
                 doc['dirty'] = True
                 record(entry, 'active', task)
                 counts[name]['added'] += 1

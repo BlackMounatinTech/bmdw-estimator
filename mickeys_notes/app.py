@@ -404,7 +404,46 @@ def day_data(day):
             carry_over(con, current_day())
         return jsonify(revision=revision+1)
 
+def bmt_tier(task):
+    if (not isinstance(task, dict) or not isinstance(task.get('id'), str)
+            or not task['id'].startswith('bmt-crm-') or task.get('source') != 'bmt-crm'):
+        return None
+    meta = task.get('bmt_priority')
+    if not isinstance(meta, dict) or meta.get('key') not in ('main', 'main_max', 'support', 'support_max'):
+        return None
+    horizon, period = meta.get('horizon'), meta.get('period')
+    if horizon not in ('day', 'week', 'month') or not isinstance(period, str):
+        return None
+    try:
+        value = date.fromisoformat(period)
+    except ValueError:
+        return None
+    if value.isoformat() != period or (horizon == 'week' and value.weekday() != 0) or (horizon == 'month' and value.day != 1):
+        return None
+    key = meta['key']
+    return horizon, period, key.removesuffix('_max'), key.endswith('_max')
+
+
+def normalize_bmt_tiers(tasks, previous):
+    old = {task['id']: task for task in previous}
+    pairs = {}
+    for task in tasks:
+        tier = bmt_tier(task)
+        if tier:
+            pairs.setdefault(tier[:3], {}).setdefault(tier[3], []).append(task)
+    for pair in pairs.values():
+        if len(pair.get(False, [])) != 1 or len(pair.get(True, [])) != 1:
+            continue
+        minimum, maximum = pair[False][0], pair[True][0]
+        # A stale client may uncheck MIN without knowing that MAX is coupled.
+        if old.get(minimum['id'], {}).get('done') and not minimum.get('done'):
+            maximum['done'] = False
+        elif maximum.get('done'):
+            minimum['done'] = True
+
+
 def stamp_completions(tasks, previous):
+    normalize_bmt_tiers(tasks, previous)
     old = {t['id']: t for t in previous}
     for task in tasks:
         if task.get('done'):
@@ -493,7 +532,9 @@ def carry_over(con, today):
         for task in tasks:
             task_id = task['id']
             if row['day'] < today and task_id not in processed:
-                if task_id not in latest and not task.get('done', False):
+                tier = bmt_tier(task)
+                optional_maximum = tier is not None and tier[3]
+                if task_id not in latest and not task.get('done', False) and not optional_maximum:
                     incoming.append(dict(task))
                 con.execute('INSERT OR IGNORE INTO task_rollovers VALUES (?,?)', (row['day'], task_id))
             latest.add(task_id)

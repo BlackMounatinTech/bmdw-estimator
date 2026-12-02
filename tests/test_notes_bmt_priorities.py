@@ -41,10 +41,11 @@ class BmtPriorityTests(unittest.TestCase):
         local = date.fromisoformat(day or self.day_mock.return_value)
         periods = {'today': local, 'tomorrow': local + timedelta(days=1),
                    'week': local - timedelta(days=local.weekday()), 'month': local.replace(day=1)}
+        keys = ('main', 'support') if count <= 2 else ('main', 'main_max', 'support', 'support_max')
         return {'plan_date': local.isoformat(), 'periods': {
             name: {'period': period.isoformat(), 'tasks': [
                 {'key': key, 'text': 'BMT: ' + name + ' ' + key}
-                for key in ('main', 'support')[:count]]}
+                for key in keys[:count]]}
             for name, period in periods.items()}}
 
     def send(self, body=None, client=None, headers=None):
@@ -91,6 +92,122 @@ class BmtPriorityTests(unittest.TestCase):
         with notes.db() as con:
             self.assertEqual(con.execute('SELECT COUNT(*) FROM bmt_priority_ledger').fetchone()[0], 8)
         self.assertTrue(all(len(self.tasks(ref)) == 2 for ref in self.refs()))
+
+    def test_existing_two_tier_plan_migrates_to_exactly_four_without_replacing_old_ids(self):
+        personal = {'id': 'personal-before-bmt', 'text': 'Personal task', 'done': False}
+        original = {'lists': [{'id': 'personal-group', 'tasks': [personal]}], 'note': 'Private note',
+                    'draft': 'Unsubmitted capture', 'extra': {'untouched': True}}
+        today = ('days', '2026-12-02')
+        self.seed(today, original, 5)
+        first = self.send()
+        self.assertEqual(first.json['added'], 8)
+        existing = {ref: {task['id']: copy.deepcopy(task) for task in self.tasks(ref)} for ref in self.refs()}
+        result = self.send(self.plan(count=4))
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual((result.json['added'], result.json['updated'], result.json['skipped']), (8, 0, 8))
+        for ref in self.refs():
+            tasks = self.tasks(ref)
+            managed = [task for task in tasks if task.get('source') == 'bmt-crm']
+            self.assertEqual(len(managed), 4)
+            self.assertEqual({task['bmt_priority']['key'] for task in managed}, {'main', 'main_max', 'support', 'support_max'})
+            self.assertEqual([task['bmt_priority']['key'] for task in managed], ['main', 'main_max', 'support', 'support_max'])
+            self.assertEqual(len({task['id'] for task in tasks}), len(tasks))
+            for ident, old in existing[ref].items():
+                self.assertEqual(next(task for task in tasks if task['id'] == ident), old)
+        saved = self.read(today)['content']
+        self.assertNotIn('taskOrder', saved)
+        self.assertEqual(saved['lists'][0], original['lists'][0])
+        for key in ('note', 'draft', 'extra'):
+            self.assertEqual(saved[key], original[key])
+        snapshot = [self.read(ref) for ref in self.refs()]
+        for _ in range(2):
+            retry = self.send(self.plan(count=4))
+            self.assertEqual((retry.json['added'], retry.json['updated'], retry.json['skipped']), (0, 0, 16))
+        self.assertEqual([self.read(ref) for ref in self.refs()], snapshot)
+        with notes.db() as con:
+            self.assertEqual(con.execute('SELECT COUNT(*) FROM bmt_priority_ledger').fetchone()[0], 16)
+
+    def test_new_max_insertion_pairs_with_min_without_reordering_old_personal_tasks(self):
+        self.send()
+        ref = ('days', '2026-12-02')
+        row = self.read(ref)
+        main, support = row['content']['lists'][0]['tasks']
+        personal = {'id': 'personal-between', 'text': 'Keep my position', 'done': False}
+        row['content']['lists'].append({'id': 'personal', 'tasks': [personal]})
+        original_order = [main['id'], personal['id'], support['id']]
+        row['content']['taskOrder'] = list(original_order)
+        self.seed(ref, row['content'], row['revision'] + 1)
+        self.send(self.plan(count=4))
+        saved = self.read(ref)
+        maximum = task_id('day', '2026-12-02', 'main_max')
+        support_max = task_id('day', '2026-12-02', 'support_max')
+        self.assertEqual(saved['content']['taskOrder'], [main['id'], maximum, personal['id'], support['id'], support_max])
+        self.assertEqual([ident for ident in saved['content']['taskOrder'] if ident in original_order], original_order)
+        self.assertEqual(saved['content']['lists'][1]['tasks'], [personal])
+        # A later user reorder is retained; a retry never reapplies initial migration order.
+        saved['content']['taskOrder'] = [support_max, personal['id'], support['id'], maximum, main['id']]
+        self.seed(ref, saved['content'], saved['revision'] + 1)
+        before = self.read(ref)
+        self.send(self.plan(count=4))
+        self.assertEqual(self.read(ref), before)
+
+    def test_four_tier_migration_preserves_completed_main_and_adds_max_goals(self):
+        self.send()
+        ref = ('days', '2026-12-02')
+        row = self.read(ref)
+        main = row['content']['lists'][0]['tasks'][0]
+        main.update(done=True, completed_on='2026-12-02', text='BMT: Completed original minimum calls', extra={'keep': True})
+        completed = copy.deepcopy(main)
+        self.seed(ref, row['content'], row['revision'] + 1)
+        result = self.send(self.plan(count=4))
+        self.assertEqual(result.json['periods']['today']['added'], 2)
+        tasks = self.tasks(ref)
+        self.assertEqual(len(tasks), 4)
+        self.assertIn(completed, tasks)
+        self.assertEqual({task['bmt_priority']['key'] for task in tasks}, {'main', 'main_max', 'support', 'support_max'})
+        self.send(self.plan(count=4))
+        self.assertIn(completed, self.tasks(ref))
+
+    def test_new_max_uses_natural_order_when_its_min_is_not_in_partial_task_order(self):
+        self.send()
+        ref = ('days', '2026-12-02')
+        row = self.read(ref)
+        personal = {'id': 'personal-first', 'text': 'Personal task', 'done': False}
+        row['content']['lists'].append({'id': 'personal', 'tasks': [personal]})
+        row['content']['taskOrder'] = [personal['id']]
+        self.seed(ref, row['content'], row['revision'] + 1)
+        self.send(self.plan(count=4))
+        saved = self.read(ref)['content']
+        self.assertEqual(saved['taskOrder'], [personal['id']])
+        managed = [task for task in self.tasks(ref) if task.get('source') == 'bmt-crm']
+        self.assertEqual([task['bmt_priority']['key'] for task in managed], ['main', 'main_max', 'support', 'support_max'])
+
+    def test_four_tier_migration_does_not_restore_deleted_or_moved_old_slots(self):
+        self.send()
+        today = ('days', '2026-12-02')
+        row = self.read(today)
+        deleted = row['content']['lists'][0]['tasks'].pop(0)
+        manual = row['content']['lists'][0]['tasks'][0]
+        manual['text'] = 'BMT: User-chosen minimum other work'
+        self.seed(today, row['content'], row['revision'] + 1)
+        week = ('planning_lists', 'week')
+        moved = copy.deepcopy(self.tasks(week)[0])
+        response = self.client.put('/api/tasks/move', json={'task_id': moved['id'], 'revision': self.read(week)['revision'],
+            'source': {'list': 'week'}, 'target': {'list': 'quarter'}}, headers=self.headers)
+        self.assertEqual(response.status_code, 200, response.json)
+        result = self.send(self.plan(count=4))
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual(len(self.tasks(today)), 3)
+        self.assertNotIn(deleted['id'], [task['id'] for task in self.tasks(today)])
+        self.assertIn(manual, self.tasks(today))
+        self.assertEqual(self.ledger(deleted['id'])['state'], 'deleted')
+        self.assertEqual(self.ledger(manual['id'])['state'], 'manual')
+        self.assertEqual(len(self.tasks(week)), 3)
+        self.assertEqual(self.tasks(('planning_lists', 'quarter')), [moved])
+        self.assertEqual(self.ledger(moved['id'])['state'], 'moved')
+        self.send(self.plan(count=4))
+        self.assertEqual(len(self.tasks(today)), 3)
+        self.assertEqual(len(self.tasks(week)), 3)
 
     def test_personal_content_drafts_metadata_order_and_other_lists_are_preserved(self):
         daily = {'lists': [{'id': 'personal-group', 'title': 'Personal', 'priority': 'Low', 'tasks': [
@@ -212,17 +329,18 @@ class BmtPriorityTests(unittest.TestCase):
         self.assertEqual(self.ledger(task['id'])['state'], 'moved')
 
     def test_tomorrow_becomes_today_with_the_same_ids_and_no_duplicate_group(self):
-        self.send()
+        self.send(self.plan(count=4))
         ref = ('days', '2026-12-03')
         before = [task['id'] for task in self.tasks(ref)]
         self.day_mock.return_value = '2026-12-03'
-        result = self.send()
+        result = self.send(self.plan(count=4))
         self.assertEqual(result.status_code, 200, result.json)
         self.assertEqual([task['id'] for task in self.tasks(ref)], before)
+        self.assertEqual(len(before), 4)
         self.assertEqual(len(self.read(ref)['content']['lists']), 1)
         self.assertEqual(self.tasks(ref)[0]['text'], 'BMT: today main')
         self.assertEqual(result.json['periods']['today']['added'], 0)
-        self.assertEqual(result.json['periods']['tomorrow']['added'], 2)
+        self.assertEqual(result.json['periods']['tomorrow']['added'], 4)
 
     def test_day_and_month_turnover_retire_only_old_unfinished_managed_plans(self):
         self.day_mock.return_value = '2026-11-30'
@@ -269,7 +387,7 @@ class BmtPriorityTests(unittest.TestCase):
 
     def test_manual_edits_survive_period_turnover_and_use_a_visible_slot(self):
         self.day_mock.return_value = '2026-11-30'
-        self.send()
+        self.send(self.plan(count=4))
         ref = ('planning_lists', 'month')
         row = self.read(ref)
         manual = row['content']['tasks'][0]
@@ -278,17 +396,17 @@ class BmtPriorityTests(unittest.TestCase):
         self.seed(ref, row['content'], row['revision'] + 1)
         # No intervening sync: turnover itself must discover the manual edit.
         self.day_mock.return_value = '2026-12-01'
-        result = self.send()
-        self.assertEqual(result.json['periods']['month']['retired'], 1)
-        self.assertEqual(result.json['periods']['month']['added'], 1)
+        result = self.send(self.plan(count=4))
+        self.assertEqual(result.json['periods']['month']['retired'], 3)
+        self.assertEqual(result.json['periods']['month']['added'], 3)
         self.assertEqual(result.json['periods']['month']['skipped'], 1)
         self.assertIn(expected, self.tasks(ref))
-        self.assertEqual(len(self.tasks(ref)), 2)
+        self.assertEqual(len(self.tasks(ref)), 4)
         self.assertEqual(self.ledger(expected['id'])['state'], 'manual')
         self.day_mock.return_value = '2027-01-01'
-        self.send()
+        self.send(self.plan(count=4))
         self.assertIn(expected, self.tasks(ref))
-        self.assertEqual(len(self.tasks(ref)), 2)
+        self.assertEqual(len(self.tasks(ref)), 4)
 
     def test_finished_archive_tombstone_blocks_recreation(self):
         self.send()
@@ -308,7 +426,7 @@ class BmtPriorityTests(unittest.TestCase):
         self.assertEqual(self.ledger(ident)['state'], 'completed')
 
     def test_cap_respects_manually_moved_in_managed_tasks(self):
-        self.send()
+        self.send(self.plan(count=4))
         week = self.read(('planning_lists', 'week'))
         for task in list(week['content']['tasks']):
             response = self.client.put('/api/tasks/move', json={'task_id': task['id'], 'revision': week['revision'],
@@ -316,10 +434,10 @@ class BmtPriorityTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200, response.json)
             week = {'content': response.json['content'], 'revision': response.json['revision']}
         self.day_mock.return_value = '2026-12-04'
-        result = self.send()
+        result = self.send(self.plan(count=4))
         self.assertEqual(result.json['periods']['today']['added'], 0)
-        self.assertEqual(result.json['periods']['today']['skipped'], 2)
-        self.assertEqual(len(self.tasks(('days', '2026-12-04'))), 2)
+        self.assertEqual(result.json['periods']['today']['skipped'], 4)
+        self.assertEqual(len(self.tasks(('days', '2026-12-04'))), 4)
 
     def test_existing_unowned_id_is_never_adopted_or_edited(self):
         ident = task_id('day', '2026-12-02', 'main')
@@ -334,14 +452,14 @@ class BmtPriorityTests(unittest.TestCase):
         def send(_):
             client = self.make_client()
             barrier.wait(timeout=5)
-            response = self.send(client=client)
+            response = self.send(self.plan(count=4), client=client)
             return response.status_code, response.json
         with ThreadPoolExecutor(max_workers=2) as workers:
             results = list(workers.map(send, range(2)))
         self.assertTrue(all(status == 200 for status, _ in results), results)
-        self.assertEqual(sum(body['added'] for _, body in results), 8)
-        self.assertEqual(sum(body['skipped'] for _, body in results), 8)
-        self.assertTrue(all(len(self.tasks(ref)) == 2 for ref in self.refs()))
+        self.assertEqual(sum(body['added'] for _, body in results), 16)
+        self.assertEqual(sum(body['skipped'] for _, body in results), 16)
+        self.assertTrue(all(len(self.tasks(ref)) == 4 for ref in self.refs()))
 
     def test_atomic_failure_rolls_back_tasks_ledger_and_revisions(self):
         self.send()
@@ -378,6 +496,9 @@ class BmtPriorityTests(unittest.TestCase):
             body = self.plan()
             mutate(body)
             cases.append(body)
+        too_many = self.plan(count=4)
+        too_many['periods']['today']['tasks'].append({'key': 'extra', 'text': 'BMT: Fifth task'})
+        cases.append(too_many)
         for body in cases:
             with self.subTest(body=body):
                 self.assertEqual(self.send(body).status_code, 400)
