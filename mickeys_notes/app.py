@@ -550,4 +550,10 @@ def carry_over(con, today):
     con.execute('INSERT OR IGNORE INTO planning_lists VALUES (?, ?, 0)', ('unfinished', json.dumps(target)))
     con.execute("UPDATE planning_lists SET content=?, revision=revision+1 WHERE id='unfinished'", (json.dumps(target),))
 
+try:
+    from .story import create_story_blueprint
+except ImportError:  # Standalone Notes app launched with python app.py.
+    from story import create_story_blueprint
+app.register_blueprint(create_story_blueprint(db, lambda: DATA))
+
 if __name__ == '__main__': app.run(port=int(os.environ.get('PORT', 5055)), host='127.0.0.1')

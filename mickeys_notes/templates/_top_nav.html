@@ -1,0 +1,8 @@
+<nav class="top-nav" aria-label="Lists">
+  <a href="{{ url_for('index') }}"{% if day_view == 'today' %} aria-current="page"{% endif %}>Today</a>
+  <a href="{{ url_for('tomorrow_page') }}"{% if day_view == 'tomorrow' %} aria-current="page"{% endif %}>Tomorrow</a>
+  <a href="{{ url_for('story.show') }}"{% if request.endpoint and request.endpoint.startswith('story.') %} aria-current="page"{% endif %}>The Story</a>
+  {% for key, title in [('week', 'This Week'), ('month', 'This Month'), ('quarter', 'Three Months'), ('bday', 'By My Bday'), ('unfinished', 'Unfinished Tasks'), ('finished', 'Finished Tasks')] %}
+  <a href="{{ url_for('list_page', list_key=key) }}"{% if list_key == key %} aria-current="page"{% endif %}>{{ title }}</a>
+  {% endfor %}
+</nav>

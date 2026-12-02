@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="app-base" content="{{ request.script_root }}"><meta name="csrf" content="{{ csrf }}">
+<title>The Story · Mickey’s Notes</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#f7f8f5">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='icon.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=three-months-1">
+<link rel="stylesheet" href="{{ url_for('static', filename='story.css') }}?v=story-20261202">
+</head>
+<body>
+<header class="app-header"><a href="{{ url_for('index') }}">Mickey’s notes</a>{% include '_top_nav.html' %}</header>
+<main id="story-page" class="story-page">
+<header class="story-heading"><div><h1>{{ saved.content.title if saved.content else 'The Story' }}</h1><p>{{ saved.content.subtitle if saved.content else 'Your personal vision, here whenever you want to reread it.' }}</p></div></header>
+{% if audio_url %}
+<section class="story-audio" aria-labelledby="story-audio-heading">
+ <div class="story-audio-heading"><h2 id="story-audio-heading">Listen to The Story</h2><span>Computer-generated narration · Daniel</span></div>
+ <div class="story-audio-actions">
+  <button id="story-audio-play" type="button" aria-controls="story-audio" aria-pressed="false"><span id="story-audio-play-label">Listen to The Story</span></button>
+  <button id="story-audio-restart" type="button" aria-controls="story-audio">Restart</button>
+  <label for="story-audio-speed">Playback speed<select id="story-audio-speed"><option value="0.85">0.85×</option><option value="1" selected>1×</option><option value="1.15">1.15×</option><option value="1.3">1.3×</option><option value="1.5">1.5×</option></select></label>
+ </div>
+ <audio id="story-audio" controls preload="metadata" aria-label="The Story narrated by Daniel"><source src="{{ audio_url }}" type="audio/mp4">Your browser does not support audio playback. Use Download audio to listen.</audio>
+ <div class="story-audio-footer"><p id="story-audio-status" role="status" aria-live="polite">Ready when you are. Play the complete story.</p><a href="{{ url_for('story.audio', download='1') }}">Download audio</a></div>
+</section>
+{% endif %}
+<article class="story-reading" aria-label="The Story">
+{% if saved.content %}
+<p class="story-context">{{ saved.content.context }}</p>
+<div class="story-prose">{% for paragraph in saved.content.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}</div>
+{% else %}
+<p class="story-context">The Story is being moved here.</p>
+{% endif %}
+</article>
+</main>
+{% if audio_url %}<script src="{{ url_for('static', filename='story-audio.js') }}?v=story-20261202"></script>{% endif %}
+</body></html>

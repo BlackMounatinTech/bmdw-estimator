@@ -20,3 +20,6 @@ venv/
 # Local screenshots (debug only)
 Screenshot*.png
 Screenshot*.jpg
+
+# Personal Notes documents and recordings live on the persistent data disk.
+mickeys_notes/data/
