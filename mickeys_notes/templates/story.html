@@ -6,16 +6,30 @@
 <title>The Story · Mickey’s Notes</title>
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#f7f8f5">
 <link rel="apple-touch-icon" href="{{ url_for('static', filename='icon.png') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=three-months-1">
-<link rel="stylesheet" href="{{ url_for('static', filename='story.css') }}?v=story-20261202">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=story-button-edit-20261202">
+<link rel="stylesheet" href="{{ url_for('static', filename='story.css') }}?v=story-edit-20261202">
 </head>
 <body>
 <header class="app-header"><a href="{{ url_for('index') }}">Mickey’s notes</a>{% include '_top_nav.html' %}</header>
 <main id="story-page" class="story-page">
-<header class="story-heading"><div><h1>{{ saved.content.title if saved.content else 'The Story' }}</h1><p>{{ saved.content.subtitle if saved.content else 'Your personal vision, here whenever you want to reread it.' }}</p></div></header>
+<header class="story-heading"><div><h1>{{ saved.content.title if saved.content else 'The Story' }}</h1><p>{{ saved.content.subtitle if saved.content else 'Your personal vision, here whenever you want to reread it.' }}</p></div><button id="story-edit" type="button">Edit Story</button></header>
+<section id="story-editor" class="story-editor" hidden aria-labelledby="story-editor-title">
+ <h2 id="story-editor-title">Edit The Story</h2>
+ <form id="story-edit-form">
+  <label for="story-edit-title">Title<input id="story-edit-title" type="text" maxlength="100" required></label>
+  <label for="story-edit-subtitle">Caption<input id="story-edit-subtitle" type="text" maxlength="200"></label>
+  <label for="story-edit-context">Introduction<textarea id="story-edit-context" rows="3" maxlength="2000"></textarea></label>
+  <label for="story-edit-text">The Story<textarea id="story-edit-text" rows="24" maxlength="500000" required></textarea></label>
+  <p class="story-edit-hint">Separate paragraphs with a blank line.</p>
+  <div class="story-edit-actions"><button id="story-save" class="primary" type="submit">Save Story</button><button id="story-cancel" type="button">Cancel</button><button id="story-load-saved" type="button" hidden>Discard draft &amp; load saved Story</button></div>
+ </form>
+ <p id="story-edit-error" class="story-edit-error" role="alert" hidden></p>
+</section>
+<p id="story-edit-status" class="story-edit-status" role="status" aria-live="polite"></p>
 {% if audio_url %}
 <section class="story-audio" aria-labelledby="story-audio-heading">
- <div class="story-audio-heading"><h2 id="story-audio-heading">Listen to The Story</h2><span>Computer-generated narration · Daniel</span></div>
+ <div class="story-audio-heading"><h2 id="story-audio-heading">{{ 'Listen to The Story' if saved.audio_matches_text else 'Listen to the original recording' }}</h2><span>Computer-generated narration · Daniel</span></div>
+ <p id="story-audio-version" class="story-audio-version"{% if saved.audio_matches_text %} hidden{% endif %}>The recording is from an earlier version. Your saved text below is current.</p>
  <div class="story-audio-actions">
   <button id="story-audio-play" type="button" aria-controls="story-audio" aria-pressed="false"><span id="story-audio-play-label">Listen to The Story</span></button>
   <button id="story-audio-restart" type="button" aria-controls="story-audio">Restart</button>
@@ -35,4 +49,6 @@
 </article>
 </main>
 {% if audio_url %}<script src="{{ url_for('static', filename='story-audio.js') }}?v=story-20261202"></script>{% endif %}
+<script id="story-saved-data" type="application/json">{{ saved|tojson }}</script>
+<script src="{{ url_for('static', filename='story-editor.js') }}?v=story-edit-20261202"></script>
 </body></html>

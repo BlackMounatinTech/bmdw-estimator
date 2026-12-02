@@ -51,3 +51,18 @@
  .story-page{max-width:none;padding:0}
  .story-prose p{font-size:12pt;line-height:1.6}
 }
+
+.story-page [hidden]{display:none!important}
+.story-heading>button{min-height:46px;font-size:16px;padding:10px 20px}
+.story-editor{min-width:0;margin:0 0 28px;padding:24px;border:1px solid #dce4d6;border-radius:12px;background:#fff}
+.story-editor h2{font-size:22px;margin:0 0 22px}
+.story-editor label{display:block;font-size:15px;line-height:1.5;font-weight:600;margin:0 0 18px}
+.story-editor input,.story-editor textarea{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;margin-top:7px;padding:12px;border:1px solid #c9d5c1;border-radius:8px;background:#fff;color:#26332c;font-size:16px;font-weight:400;line-height:1.65}
+.story-editor #story-edit-text{font:18px/1.8 Georgia,"Times New Roman",serif;min-height:420px;resize:vertical}
+.story-edit-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.story-edit-actions button{min-height:46px;font-size:16px}
+.story-edit-hint,.story-edit-status,.story-audio-version{font-size:15px;line-height:1.6;color:#63745f}
+.story-edit-status:empty{display:none}
+.story-edit-error{font-size:16px;line-height:1.6;color:#a34232;overflow-wrap:break-word}
+.story-audio-version{padding:12px;border-left:3px solid #9caa90;background:#fff;margin:16px 0 0}
+@media(max-width:600px){.story-editor{padding:16px}.story-editor #story-edit-text{font-size:17px}.story-edit-actions{flex-direction:column}.story-edit-actions button{width:100%}.story-heading>button{width:100%}}

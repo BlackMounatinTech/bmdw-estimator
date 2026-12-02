@@ -60,3 +60,11 @@
 .task-move-destinations{display:grid;gap:10px;margin-bottom:18px}.task-move-destinations button{text-align:left}.task-move-destinations label{display:grid;gap:8px}.task-move-destinations input{padding:10px;max-width:100%;min-width:0}.task-toggle{-webkit-touch-callout:none;user-select:none}
 
 .layout.day-only{display:block;max-width:900px}
+
+/* The Story sits beneath every normal navigation link on its own row. */
+.app-header .story-navigation{order:4;flex:0 0 100%;width:100%;min-width:0;margin-top:2px}
+.app-header .story-navigation .story-button{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;padding:15px 20px;border:1px solid #365640;border-radius:10px;background:#365640;color:#fff;font-size:18px;line-height:1.4;font-weight:650;letter-spacing:0;text-align:center;text-decoration:none;white-space:normal;overflow-wrap:break-word}
+.app-header .story-navigation .story-button:hover{background:#294633;border-color:#294633}
+.app-header .story-navigation .story-button[aria-current=page]{background:#294633;border-color:#294633}
+.app-header .story-navigation .story-button:focus-visible{outline:3px solid #89a58a;outline-offset:3px}
+@media(max-width:600px){.app-header .story-navigation{margin-top:4px}.app-header .story-navigation .story-button{min-height:56px;padding:15px 18px}}

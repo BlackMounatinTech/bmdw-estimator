@@ -12,20 +12,41 @@ from flask import Blueprint, jsonify, render_template, request, send_file, sessi
 def create_story_blueprint(connect, data_directory):
     story = Blueprint('story', __name__)
 
+    def fingerprint(content):
+        encoded = json.dumps(content, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')
+        return hashlib.sha256(encoded).hexdigest()
+
     def schema(con):
         con.execute('''CREATE TABLE IF NOT EXISTS story_document (
             id INTEGER PRIMARY KEY CHECK(id=1), content TEXT NOT NULL,
             revision INTEGER NOT NULL DEFAULT 0, audio_sha256 TEXT,
-            updated_at TEXT NOT NULL)''')
+            audio_content_sha256 TEXT, updated_at TEXT NOT NULL)''')
+        columns = {row['name'] for row in con.execute('PRAGMA table_info(story_document)')}
+        if 'audio_content_sha256' not in columns:
+            # Serialize the one-time upgrade with saves/uploads and recheck after
+            # taking the lock, since another request may have migrated first.
+            if not con.in_transaction:
+                con.execute('BEGIN IMMEDIATE')
+            columns = {row['name'] for row in con.execute('PRAGMA table_info(story_document)')}
+            if 'audio_content_sha256' not in columns:
+                con.execute('ALTER TABLE story_document ADD COLUMN audio_content_sha256 TEXT')
+                # Existing recordings were verified against the migrated Story.
+                # Associate once; future text edits must preserve this original hash.
+                row = con.execute('SELECT content,audio_sha256 FROM story_document WHERE id=1').fetchone()
+                if row and row['audio_sha256']:
+                    con.execute('UPDATE story_document SET audio_content_sha256=? WHERE id=1',
+                                (fingerprint(json.loads(row['content'])),))
 
     def read():
         with connect() as con:
             schema(con)
             row = con.execute('SELECT * FROM story_document WHERE id=1').fetchone()
         if not row:
-            return dict(content=None, revision=0, audio_sha256=None)
-        return dict(content=json.loads(row['content']), revision=row['revision'],
-                    audio_sha256=row['audio_sha256'], updated_at=row['updated_at'])
+            return dict(content=None, revision=0, audio_sha256=None, audio_matches_text=False)
+        content = json.loads(row['content'])
+        return dict(content=content, revision=row['revision'],
+                    audio_sha256=row['audio_sha256'], updated_at=row['updated_at'],
+                    audio_matches_text=bool(row['audio_sha256'] and row['audio_content_sha256'] == fingerprint(content)))
 
     def audio_path(digest):
         return Path(data_directory()) / 'story_audio' / (digest + '.m4a')
@@ -61,7 +82,7 @@ def create_story_blueprint(connect, data_directory):
         with connect() as con:
             con.execute('BEGIN IMMEDIATE')
             schema(con)
-            existing = con.execute('SELECT revision FROM story_document WHERE id=1').fetchone()
+            existing = con.execute('SELECT revision,audio_sha256,audio_content_sha256 FROM story_document WHERE id=1').fetchone()
             if (existing['revision'] if existing else 0) != revision:
                 return jsonify(error='The Story changed. Reload before saving.'), 409
             if existing:
@@ -70,7 +91,9 @@ def create_story_blueprint(connect, data_directory):
             else:
                 con.execute('INSERT INTO story_document(id,content,revision,updated_at) VALUES(1,?,1,?)',
                             (json.dumps(content, ensure_ascii=False), stamp))
-        return jsonify(ok=True, revision=revision + 1)
+        audio_matches_text = bool(existing and existing['audio_sha256']
+                                  and existing['audio_content_sha256'] == fingerprint(content))
+        return jsonify(ok=True, revision=revision + 1, audio_matches_text=audio_matches_text)
 
     @story.put('/api/story/audio')
     def upload_audio():
@@ -100,15 +123,15 @@ def create_story_blueprint(connect, data_directory):
             with connect() as con:
                 con.execute('BEGIN IMMEDIATE')
                 schema(con)
-                row = con.execute('SELECT revision FROM story_document WHERE id=1').fetchone()
+                row = con.execute('SELECT revision,content FROM story_document WHERE id=1').fetchone()
                 if not row or row['revision'] != revision:
                     return jsonify(error='The Story changed. Reload before uploading audio.'), 409
                 os.replace(temporary, path)
-                con.execute('UPDATE story_document SET audio_sha256=?, revision=revision+1, updated_at=? WHERE id=1',
-                            (digest, datetime.now(timezone.utc).isoformat()))
+                con.execute('UPDATE story_document SET audio_sha256=?, audio_content_sha256=?, revision=revision+1, updated_at=? WHERE id=1',
+                            (digest, fingerprint(json.loads(row['content'])), datetime.now(timezone.utc).isoformat()))
         finally:
             temporary.unlink(missing_ok=True)
-        return jsonify(ok=True, revision=revision + 1, audio_sha256=digest)
+        return jsonify(ok=True, revision=revision + 1, audio_sha256=digest, audio_matches_text=True)
 
     @story.get('/story/audio')
     def audio():
