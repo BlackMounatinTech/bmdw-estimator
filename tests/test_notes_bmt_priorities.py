@@ -132,6 +132,25 @@ class BmtPriorityTests(unittest.TestCase):
         self.assertEqual(entry['last_generated_text'], task['text'])
         self.assertEqual(entry['last_applied_text'], task['text'])
 
+    def test_daily_addition_keeps_absent_task_order_absent_and_natural_order_intact(self):
+        personal = {'id': 'personal', 'text': 'Personal task', 'done': False}
+        original = {'lists': [{'id': 'personal-group', 'title': 'Personal', 'tasks': [personal]}],
+                    'note': 'Keep note', 'draft': 'Keep capture', 'extra': {'untouched': True}}
+        ref = ('days', '2026-12-02')
+        self.seed(ref, original, 8)
+        response = self.send()
+        self.assertEqual(response.status_code, 200, response.json)
+        saved = self.read(ref)
+        self.assertNotIn('taskOrder', saved['content'])
+        self.assertEqual(saved['content']['lists'][0], original['lists'][0])
+        for key in ('note', 'draft', 'extra'):
+            self.assertEqual(saved['content'][key], original[key])
+        self.assertEqual(self.tasks(ref)[0], personal)
+        self.assertEqual([task.get('source') for task in self.tasks(ref)[1:]], ['bmt-crm', 'bmt-crm'])
+        before_retry = copy.deepcopy(saved)
+        self.send()
+        self.assertEqual(self.read(ref), before_retry)
+
     def test_stale_personal_autosave_cannot_overwrite_synced_priorities(self):
         daily = {'lists': [{'id': 'personal', 'tasks': [{'id': 'p-day', 'text': 'Personal task', 'done': False}]}], 'note': '', 'draft': 'Keep capture'}
         weekly = {'tasks': [{'id': 'p-week', 'text': 'Weekly personal task', 'done': False}], 'draft': 'Keep weekly capture'}

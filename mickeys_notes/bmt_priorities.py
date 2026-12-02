@@ -174,13 +174,13 @@ def apply_plan(con, payload, today):
                         'bmt_priority': {'period': value['period'], 'horizon': horizon, 'key': wanted['key']}}
                 if horizon == 'day':
                     content = doc['content']
-                    order = list(content.get('taskOrder', [item['id'] for item in _tasks(ref, content)]))
                     group = next((item for item in content['lists'] if item['id'] == 'bmt-priorities-' + value['period']), None)
                     if group is None:
                         group = {'id': 'bmt-priorities-' + value['period'], 'title': 'BMT priorities', 'priority': 'High', 'tasks': []}
                         content['lists'].append(group)
                     group['tasks'].append(task)
-                    content['taskOrder'] = order + [ident]
+                    if 'taskOrder' in content:
+                        content['taskOrder'] = list(content['taskOrder']) + [ident]
                 else:
                     doc['content']['tasks'].append(task)
                 doc['dirty'] = True
