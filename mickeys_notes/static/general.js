@@ -60,6 +60,50 @@ function setTaskDone(tasks, task, done, completedOn) {
 }
 // End BMT tier completion.
 
+// BMT call-goal choice: one checkbox and one independently selectable target.
+function bmtChoice(task) {
+  if (!task || typeof task.id !== 'string' || !task.id.startsWith('bmt-crm-') || task.source !== 'bmt-crm') return null;
+  const meta = task.bmt_priority;
+  if (!meta || meta.key !== 'call_goal' || !['day','week','month'].includes(meta.horizon)
+      || typeof meta.period !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(meta.period)
+      || !Array.isArray(meta.options) || !meta.options.length || meta.options.length > 3) return null;
+  const day = new Date(meta.period + 'T12:00:00Z');
+  if (!Number.isFinite(day.getTime()) || day.toISOString().slice(0,10) !== meta.period
+      || (meta.horizon === 'week' && day.getUTCDay() !== 1) || (meta.horizon === 'month' && day.getUTCDate() !== 1)) return null;
+  const seen = new Set();
+  for (const option of meta.options) {
+    if (!option || !['minimum','standard','maximum'].includes(option.key) || seen.has(option.key)
+        || typeof option.text !== 'string' || !option.text.length || option.text.length > 500
+        || [option.calls,option.bookings_low,option.bookings_high].some(number => !Number.isInteger(number))
+        || !(0 <= option.bookings_low && option.bookings_low <= option.bookings_high && option.bookings_high <= option.calls && option.calls <= 3100000)) return null;
+    seen.add(option.key);
+  }
+  return seen.has(meta.selected_option) ? meta : null;
+}
+function callGoalControl(row, task, text, checkbox, onChange) {
+  const meta = bmtChoice(task); if (!meta) return null;
+  const control = document.createElement('div'), select = document.createElement('select');
+  control.className = 'task-choice'; row.className += ' has-call-goal';
+  select.setAttribute('aria-label', 'Choose call goal');
+  const titles = {minimum:'Minimum', standard:'Standard', maximum:'Maximum'};
+  for (const option of meta.options) {
+    const node = document.createElement('option'); node.value = option.key; node.textContent = titles[option.key]; select.append(node);
+  }
+  select.value = meta.selected_option;
+  select.onclick = event => event.stopPropagation();
+  select.onpointerdown = event => event.stopPropagation();
+  select.onchange = () => {
+    const current = bmtChoice(task), selected = current?.options.find(option => option.key === select.value);
+    if (!selected || current.selected_option === selected.key) return;
+    current.selected_option = selected.key; task.text = selected.text; text.textContent = selected.text;
+    if (task.done) { task.done = false; delete task.completed_on; delete task.completion_date_unknown; checkbox.checked = false; }
+    checkbox.setAttribute('aria-label', 'Complete ' + task.text);
+    onChange();
+  };
+  control.append(select); return control;
+}
+// End BMT call-goal choice.
+
 function toggleTask(task, done) {
   const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   setTaskDone(content.tasks, task, done, today);
@@ -99,6 +143,8 @@ function render() {
     remove.setAttribute('aria-label', 'Remove ' + task.text);
     const row = element('div', {className: 'task' + (task.done ? ' done' : '')}, element('label', {className: 'task-toggle'}, check, text), remove);
     row.dataset.taskId = task.id;
+    const choice = callGoalControl(row, task, text, check, () => { changed(); render(); });
+    if (choice) row.append(choice);
     taskMoveActions(row, task, listKey, target => moveListTask(task, target));
     row.prepend(taskDragHandle(row, root, ids => {
       const byId = new Map(content.tasks.map(t => [t.id, t]));

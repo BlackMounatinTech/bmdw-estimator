@@ -128,7 +128,10 @@ def general_data(list_key):
             return jsonify(error='Invalid tasks'), 400
         content = {'tasks': [t for t in tasks if not t['done']] + [t for t in tasks if t['done']], 'draft': content.get('draft', '')}
         previous = con.execute('SELECT content FROM general WHERE id=1').fetchone()
-        stamp_completions(content['tasks'], json.loads(previous['content'])['tasks'] if previous else [])
+        try:
+            stamp_completions(content['tasks'], json.loads(previous['content'])['tasks'] if previous else [])
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
         con.execute('INSERT OR IGNORE INTO general VALUES (1, ?, 0)', ('{"tasks":[],"draft":""}',))
         result = con.execute('UPDATE general SET content=?, revision=revision+1 WHERE id=1 AND revision=?', (json.dumps(content), payload.get('revision')))
         if result.rowcount != 1:
@@ -155,7 +158,10 @@ def planning_data(list_key):
             return jsonify(error='Invalid tasks'), 400
         content = {'tasks': [t for t in tasks if not t['done']] + [t for t in tasks if t['done']], 'draft': content.get('draft', '')}
         previous = con.execute('SELECT content FROM planning_lists WHERE id=?', (list_key,)).fetchone()
-        stamp_completions(content['tasks'], json.loads(previous['content'])['tasks'] if previous else [])
+        try:
+            stamp_completions(content['tasks'], json.loads(previous['content'])['tasks'] if previous else [])
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
         con.execute('INSERT OR IGNORE INTO planning_lists VALUES (?, ?, 0)', (list_key, '{"tasks":[],"draft":""}'))
         result = con.execute('UPDATE planning_lists SET content=?, revision=revision+1 WHERE id=? AND revision=?', (json.dumps(content), list_key, payload.get('revision')))
         if result.rowcount != 1:
@@ -395,7 +401,10 @@ def day_data(day):
         revision = payload.get('revision')
         previous = con.execute('SELECT content FROM days WHERE day=?', (day,)).fetchone()
         old_tasks = [t for g in json.loads(previous['content'])['lists'] for t in g['tasks']] if previous else []
-        stamp_completions([t for g in content['lists'] for t in g['tasks']], old_tasks)
+        try:
+            stamp_completions([t for g in content['lists'] for t in g['tasks']], old_tasks)
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
         con.execute('INSERT OR IGNORE INTO days VALUES (?, ?, 0)', (day, '{"lists":[],"note":""}'))
         result=con.execute('UPDATE days SET content=?, revision=revision+1 WHERE day=? AND revision=?',(json.dumps(content),day,revision))
         if result.rowcount != 1: return jsonify(error='This day changed in another tab. Reload before editing.'),409
@@ -443,6 +452,9 @@ def normalize_bmt_tiers(tasks, previous):
 
 
 def stamp_completions(tasks, previous):
+    from .bmt_priorities import choice_metadata
+    for task in tasks:
+        choice_metadata(task)
     normalize_bmt_tiers(tasks, previous)
     old = {t['id']: t for t in previous}
     for task in tasks:

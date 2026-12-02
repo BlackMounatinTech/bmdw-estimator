@@ -9,6 +9,68 @@ LEDGER = 'bmt_priority_ledger'
 MAX_TEXT = 500
 TASK_KEYS = ('main', 'main_max', 'support', 'support_max')
 MAX_TASKS = len(TASK_KEYS)
+OPTION_KEYS = ('minimum', 'standard', 'maximum')
+MAX_CALLS = 3100000
+
+
+def _plain_text(text):
+    return (isinstance(text, str) and 1 <= len(text) <= MAX_TEXT and text == text.strip()
+            and not re.search(r'[\x00-\x1f\x7f]', text))
+
+
+def validate_options(options, selected):
+    if not isinstance(options, list) or not 1 <= len(options) <= 3:
+        raise ValueError('Choose one to three call-goal options.')
+    seen, clean = set(), []
+    for option in options:
+        if not isinstance(option, dict) or set(option) != {'key', 'text', 'calls', 'bookings_low', 'bookings_high'}:
+            raise ValueError('Check the call-goal option fields.')
+        key = option['key']
+        if not isinstance(key, str) or key not in OPTION_KEYS or key in seen or not _plain_text(option['text']):
+            raise ValueError('Use each known call-goal option once with a short description.')
+        calls, low, high = option['calls'], option['bookings_low'], option['bookings_high']
+        if (any(type(number) is not int for number in (calls, low, high))
+                or not 0 <= low <= high <= calls <= MAX_CALLS):
+            raise ValueError('Use whole, nonnegative call and booking ranges, with bookings no greater than calls.')
+        seen.add(key)
+        clean.append(dict(option))
+    if not isinstance(selected, str) or selected not in seen:
+        raise ValueError('Select one of the supplied call-goal options.')
+    return clean
+
+
+def choice_metadata(task):
+    """Validate owned choice metadata, without treating an unrelated task as managed."""
+    meta = task.get('bmt_priority') if isinstance(task, dict) else None
+    if (not isinstance(task, dict) or not isinstance(task.get('id'), str)
+            or not task['id'].startswith('bmt-crm-') or task.get('source') != 'bmt-crm'
+            or not isinstance(meta, dict) or meta.get('key') != 'call_goal'):
+        return None
+    horizon, period = meta.get('horizon'), meta.get('period')
+    try:
+        day = date.fromisoformat(period)
+    except (TypeError, ValueError):
+        raise ValueError('Check the saved call-goal period.') from None
+    if (horizon not in ('day', 'week', 'month') or day.isoformat() != period
+            or horizon == 'week' and day.weekday() != 0 or horizon == 'month' and day.day != 1
+            or not _plain_text(task.get('text'))):
+        raise ValueError('Check the saved call-goal period and text.')
+    validate_options(meta.get('options'), meta.get('selected_option'))
+    return meta
+
+
+def _manual(entry, task):
+    meta = task.get('bmt_priority', {})
+    if (task.get('source') != 'bmt-crm' or not isinstance(meta, dict)
+            or (meta.get('horizon'), meta.get('period'), meta.get('key')) != (entry['horizon'], entry['period'], entry['slot'])):
+        return True
+    if entry['slot'] == 'call_goal':
+        try:
+            choice = choice_metadata(task)
+        except ValueError:
+            return True
+        return not choice or task['text'] != next(option['text'] for option in choice['options'] if option['key'] == choice['selected_option'])
+    return task['text'] != entry['last_applied_text']
 
 
 def validate(payload, today):
@@ -36,7 +98,17 @@ def validate(payload, today):
             raise ValueError('Keep at most four BMT priorities in each period.')
         seen, items = set(), []
         for task in tasks:
-            if not isinstance(task, dict) or set(task) != {'key', 'text'}:
+            if not isinstance(task, dict):
+                raise ValueError('Check the priority fields.')
+            if task.get('key') == 'call_goal':
+                if len(tasks) != 1 or set(task) != {'key', 'text', 'options', 'selected_option'}:
+                    raise ValueError('A call goal is the only managed task in its period.')
+                options = validate_options(task['options'], task['selected_option'])
+                if not _plain_text(task['text']) or task['text'] != next(option['text'] for option in options if option['key'] == task['selected_option']):
+                    raise ValueError('The call-goal description must match its selected option.')
+                items.append(dict(task, options=options))
+                continue
+            if set(task) != {'key', 'text'}:
                 raise ValueError('Each priority needs only its stable key and text.')
             key, text = task['key'], task['text']
             if not isinstance(key, str) or key not in TASK_KEYS or key in seen:
@@ -102,6 +174,17 @@ def apply_plan(con, payload, today):
         return [(ref, task) for ref, doc in documents.items()
                 for task in _tasks(ref, doc['content']) if task.get('id') == ident]
 
+    def remove(ref, ident):
+        doc = document(ref)
+        if ref[0] == 'days':
+            for group in doc['content']['lists']:
+                group['tasks'] = [task for task in group['tasks'] if task['id'] != ident]
+            if 'taskOrder' in doc['content']:
+                doc['content']['taskOrder'] = [key for key in doc['content']['taskOrder'] if key != ident]
+        else:
+            doc['content']['tasks'] = [task for task in doc['content']['tasks'] if task['id'] != ident]
+        doc['dirty'] = True
+
     def record(entry, state, task=None, generated=None, applied=None, retired=False):
         entry.update(state=state, updated_at=now)
         if task is not None:
@@ -122,6 +205,15 @@ def apply_plan(con, payload, today):
 
     counts = {name: {'period': value['period'], 'added': 0, 'updated': 0, 'skipped': 0, 'retired': 0}
               for name, value in periods.items()}
+    # Explicitly undoing a completed choice (including selecting a new target)
+    # reopens that existing task. It never recreates an archived or absent task.
+    for entry in list(ledger.values()):
+        if entry['slot'] != 'call_goal' or entry['state'] != 'completed' or entry['task_id'] in archived:
+            continue
+        ref = (entry['list_type'], entry['list_key'])
+        current = next((task for place, task in locations(entry['task_id']) if place == ref), None)
+        if current is not None and not current.get('done') and not _manual(entry, current):
+            record(entry, 'active', current, applied=current['text'])
     # Only obsolete, unfinished BMT entries still in their original shared list expire.
     # A manual move or completion remains the user's choice and keeps its own lifecycle.
     for entry in list(ledger.values()):
@@ -139,12 +231,10 @@ def apply_plan(con, payload, today):
             record(entry, 'moved' if found else 'deleted', found[0][1] if found else None)
         elif target.get('done'):
             record(entry, 'completed', target)
-        elif target['text'] != entry['last_applied_text']:
+        elif _manual(entry, target):
             record(entry, 'manual', target)
         else:
-            doc = document(ref)
-            doc['content']['tasks'] = [task for task in doc['content']['tasks'] if task['id'] != entry['task_id']]
-            doc['dirty'] = True
+            remove(ref, entry['task_id'])
             record(entry, 'expired', target, retired=True)
             counts[horizon]['retired'] += 1
 
@@ -152,6 +242,25 @@ def apply_plan(con, payload, today):
         horizon = 'day' if name in ('today', 'tomorrow') else name
         ref = ('days', value['period']) if horizon == 'day' else ('planning_lists', name)
         doc = document(ref)
+        if any(task['key'] == 'call_goal' for task in value['tasks']):
+            for old in list(ledger.values()):
+                if ((old['horizon'], old['period'], old['list_type'], old['list_key']) != (horizon, value['period'], ref[0], ref[1])
+                        or old['slot'] not in TASK_KEYS or old['state'] != 'active'):
+                    continue
+                found = locations(old['task_id'])
+                previous = next((task for place, task in found if place == ref), None)
+                if old['task_id'] in archived:
+                    record(old, 'completed')
+                elif previous is None:
+                    record(old, 'moved' if found else 'deleted', found[0][1] if found else None)
+                elif previous.get('done'):
+                    record(old, 'completed', previous)
+                elif _manual(old, previous):
+                    record(old, 'manual', previous)
+                else:
+                    remove(ref, old['task_id'])
+                    record(old, 'expired', previous, retired=True)
+                    counts[name]['retired'] += 1
         for wanted in value['tasks']:
             ident = task_id(horizon, value['period'], wanted['key'])
             entry, found = ledger.get(ident), locations(ident)
@@ -167,13 +276,17 @@ def apply_plan(con, payload, today):
                     record(entry, state, found[0][1] if found else None)
                     counts[name]['skipped'] += 1
                     continue
-                occupied = sum(1 for item in _tasks(ref, doc['content']) if item.get('id') in ledger and not item.get('done'))
-                if occupied >= MAX_TASKS:
+                choice_goal = wanted['key'] == 'call_goal'
+                occupied = sum(1 for item in _tasks(ref, doc['content']) if item.get('id') in ledger and not item.get('done')
+                               and (not choice_goal or ledger[item['id']]['slot'] == 'call_goal'))
+                if occupied >= (1 if choice_goal else MAX_TASKS):
                     # A moved-in managed task uses a slot; do not displace it or personal tasks.
                     counts[name]['skipped'] += 1
                     continue
                 task = {'id': ident, 'text': wanted['text'], 'done': False, 'source': 'bmt-crm',
                         'bmt_priority': {'period': value['period'], 'horizon': horizon, 'key': wanted['key']}}
+                if choice_goal:
+                    task['bmt_priority'].update(options=wanted['options'], selected_option=wanted['selected_option'])
                 minimum_id = task_id(horizon, value['period'], wanted['key'].removesuffix('_max')) if wanted['key'].endswith('_max') else None
                 def is_minimum(item):
                     return (item.get('id') == minimum_id and item.get('source') == 'bmt-crm'
@@ -212,8 +325,22 @@ def apply_plan(con, payload, today):
                 record(entry, 'moved' if found else 'deleted', found[0][1] if found else None, generated=wanted['text'])
             elif task.get('done'):
                 record(entry, 'completed', task, generated=wanted['text'])
-            elif entry['state'] == 'manual' or task['text'] != entry['last_applied_text']:
+            elif entry['state'] == 'manual' or _manual(entry, task):
                 record(entry, 'manual', task, generated=wanted['text'])
+            elif wanted['key'] == 'call_goal':
+                selected = task['bmt_priority']['selected_option']
+                option = next((item for item in wanted['options'] if item['key'] == selected), None)
+                if option is not None:
+                    meta = dict(task['bmt_priority'], options=wanted['options'], selected_option=selected)
+                    changed = meta != task['bmt_priority'] or task['text'] != option['text']
+                    task.update(text=option['text'], bmt_priority=meta)
+                    record(entry, 'active', task, generated=option['text'], applied=option['text'])
+                    if changed:
+                        doc['dirty'] = True
+                        counts[name]['updated'] += 1
+                        continue
+                else:
+                    record(entry, 'active', task, generated=wanted['text'])
             elif task['text'] != wanted['text']:
                 task['text'] = wanted['text']
                 doc['dirty'] = True
