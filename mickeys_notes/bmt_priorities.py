@@ -96,17 +96,29 @@ def validate(payload, today):
         tasks = value['tasks']
         if not isinstance(tasks, list) or len(tasks) > MAX_TASKS:
             raise ValueError('Keep at most four BMT priorities in each period.')
+        new_mode = any(isinstance(task, dict) and task.get('key') in ('call_goal', 'priority_action') for task in tasks)
+        if new_mode:
+            keys = [task.get('key') for task in tasks if isinstance(task, dict)]
+            if (len(keys) != len(tasks) or len(keys) > 2
+                    or any(not isinstance(key, str) or key not in ('call_goal', 'priority_action') for key in keys)
+                    or len(set(keys)) != len(keys) or 'call_goal' not in keys):
+                raise ValueError('Use one call goal with at most one priority action, without legacy goals.')
         seen, items = set(), []
         for task in tasks:
             if not isinstance(task, dict):
                 raise ValueError('Check the priority fields.')
             if task.get('key') == 'call_goal':
-                if len(tasks) != 1 or set(task) != {'key', 'text', 'options', 'selected_option'}:
-                    raise ValueError('A call goal is the only managed task in its period.')
+                if set(task) != {'key', 'text', 'options', 'selected_option'}:
+                    raise ValueError('Check the call-goal fields.')
                 options = validate_options(task['options'], task['selected_option'])
                 if not _plain_text(task['text']) or task['text'] != next(option['text'] for option in options if option['key'] == task['selected_option']):
                     raise ValueError('The call-goal description must match its selected option.')
                 items.append(dict(task, options=options))
+                continue
+            if task.get('key') == 'priority_action':
+                if set(task) != {'key', 'text'} or not _plain_text(task['text']):
+                    raise ValueError('Use one short line of plain text for the priority action.')
+                items.append(dict(task))
                 continue
             if set(task) != {'key', 'text'}:
                 raise ValueError('Each priority needs only its stable key and text.')
@@ -242,25 +254,27 @@ def apply_plan(con, payload, today):
         horizon = 'day' if name in ('today', 'tomorrow') else name
         ref = ('days', value['period']) if horizon == 'day' else ('planning_lists', name)
         doc = document(ref)
-        if any(task['key'] == 'call_goal' for task in value['tasks']):
-            for old in list(ledger.values()):
-                if ((old['horizon'], old['period'], old['list_type'], old['list_key']) != (horizon, value['period'], ref[0], ref[1])
-                        or old['slot'] not in TASK_KEYS or old['state'] != 'active'):
-                    continue
-                found = locations(old['task_id'])
-                previous = next((task for place, task in found if place == ref), None)
-                if old['task_id'] in archived:
-                    record(old, 'completed')
-                elif previous is None:
-                    record(old, 'moved' if found else 'deleted', found[0][1] if found else None)
-                elif previous.get('done'):
-                    record(old, 'completed', previous)
-                elif _manual(old, previous):
-                    record(old, 'manual', previous)
-                else:
-                    remove(ref, old['task_id'])
-                    record(old, 'expired', previous, retired=True)
-                    counts[name]['retired'] += 1
+        requested = {task['key'] for task in value['tasks']}
+        for old in list(ledger.values()):
+            retire_legacy = 'call_goal' in requested and old['slot'] in TASK_KEYS
+            retire_action = 'priority_action' not in requested and old['slot'] == 'priority_action'
+            if ((old['horizon'], old['period'], old['list_type'], old['list_key']) != (horizon, value['period'], ref[0], ref[1])
+                    or not (retire_legacy or retire_action) or old['state'] != 'active'):
+                continue
+            found = locations(old['task_id'])
+            previous = next((task for place, task in found if place == ref), None)
+            if old['task_id'] in archived:
+                record(old, 'completed')
+            elif previous is None:
+                record(old, 'moved' if found else 'deleted', found[0][1] if found else None)
+            elif previous.get('done'):
+                record(old, 'completed', previous)
+            elif _manual(old, previous):
+                record(old, 'manual', previous)
+            else:
+                remove(ref, old['task_id'])
+                record(old, 'expired', previous, retired=True)
+                counts[name]['retired'] += 1
         for wanted in value['tasks']:
             ident = task_id(horizon, value['period'], wanted['key'])
             entry, found = ledger.get(ident), locations(ident)
@@ -277,9 +291,10 @@ def apply_plan(con, payload, today):
                     counts[name]['skipped'] += 1
                     continue
                 choice_goal = wanted['key'] == 'call_goal'
+                limited_slot = wanted['key'] if wanted['key'] in ('call_goal', 'priority_action') else None
                 occupied = sum(1 for item in _tasks(ref, doc['content']) if item.get('id') in ledger and not item.get('done')
-                               and (not choice_goal or ledger[item['id']]['slot'] == 'call_goal'))
-                if occupied >= (1 if choice_goal else MAX_TASKS):
+                               and (limited_slot is None or ledger[item['id']]['slot'] == limited_slot))
+                if occupied >= (1 if limited_slot is not None else MAX_TASKS):
                     # A moved-in managed task uses a slot; do not displace it or personal tasks.
                     counts[name]['skipped'] += 1
                     continue

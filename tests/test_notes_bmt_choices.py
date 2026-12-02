@@ -35,6 +35,15 @@ class BmtChoiceTests(unittest.TestCase):
     def choices(self, ref):
         return [task for task in self.tasks(ref) if task.get('bmt_priority', {}).get('key') == 'call_goal' and task.get('source') == 'bmt-crm']
 
+    def action_plan(self, day=None):
+        body = self.plan(day)
+        for name, period in body['periods'].items():
+            period['tasks'].append({'key': 'priority_action', 'text': 'Review the best next opportunity for ' + name})
+        return body
+
+    def actions(self, ref):
+        return [task for task in self.tasks(ref) if task.get('bmt_priority', {}).get('key') == 'priority_action' and task.get('source') == 'bmt-crm']
+
     def choose(self, ref, selected, done=False, custom_text=None):
         row = self.read(ref)
         tasks = [task for group in row['content']['lists'] for task in group['tasks']] if ref[0] == 'days' else row['content']['tasks']
@@ -261,6 +270,151 @@ class BmtChoiceTests(unittest.TestCase):
         self.assertEqual(sum(body['added'] for _, body in results), 4)
         self.assertEqual(sum(body['retired'] for _, body in results), 16)
         self.assertTrue(all(len(self.choices(ref)) == 1 for ref in self.refs()))
+
+    def test_action_sync_and_updates_use_stable_ids_without_counting_against_choices(self):
+        self.send()
+        ref = ('days', '2026-12-02')
+        selected = self.choose(ref, 'maximum')
+        result = self.send(self.action_plan())
+        self.assertEqual((result.json['added'], result.json['skipped']), (4, 4))
+        for target in self.refs():
+            self.assertEqual(len(self.choices(target)), 1)
+            self.assertEqual(len(self.actions(target)), 1)
+        self.assertEqual(self.choices(ref), [selected])
+        before = self.actions(ref)[0]
+        body = self.action_plan()
+        body['periods']['today']['tasks'][1]['text'] = 'Review the booked call and keep it under <20 minutes'
+        result = self.send(body)
+        self.assertEqual((result.json['added'], result.json['updated'], result.json['skipped']), (0, 1, 7))
+        self.assertEqual(self.actions(ref)[0]['id'], before['id'])
+        self.assertEqual(self.actions(ref)[0]['text'], body['periods']['today']['tasks'][1]['text'])
+        snapshot = [self.read(target) for target in self.refs()]
+        result = self.send(body)
+        self.assertEqual((result.json['added'], result.json['updated'], result.json['skipped']), (0, 0, 8))
+        self.assertEqual([self.read(target) for target in self.refs()], snapshot)
+
+    def test_omitted_action_is_retired_once_and_delayed_payload_cannot_resurrect_it(self):
+        self.send(self.action_plan())
+        old = {ref: self.actions(ref)[0] for ref in self.refs()}
+        result = self.send()
+        self.assertEqual(result.json['retired'], 4)
+        for ref, action in old.items():
+            self.assertEqual(self.actions(ref), [])
+            self.assertEqual(len(self.choices(ref)), 1)
+            entry = self.ledger(action['id'])
+            self.assertEqual(entry['state'], 'expired')
+            self.assertEqual(json.loads(entry['last_payload']), action)
+        snapshot = [self.read(ref) for ref in self.refs()]
+        self.assertEqual(self.send().json['retired'], 0)
+        delayed = self.send(self.action_plan())
+        self.assertEqual((delayed.json['added'], delayed.json['updated'], delayed.json['skipped']), (0, 0, 8))
+        self.assertEqual([self.read(ref) for ref in self.refs()], snapshot)
+
+    def test_completed_manual_moved_and_deleted_actions_are_not_retired_or_recreated(self):
+        self.send(self.action_plan())
+        today, tomorrow, week, month = self.refs()
+        snapshots = {}
+        for ref, field in [(today, 'done'), (tomorrow, 'text')]:
+            row = self.read(ref)
+            tasks = [task for group in row['content']['lists'] for task in group['tasks']]
+            action = next(task for task in tasks if task['bmt_priority']['key'] == 'priority_action')
+            action[field] = True if field == 'done' else 'My edited action must remain'
+            response = self.client.put('/api/days/' + ref[1], json=row, headers=self.headers)
+            self.assertEqual(response.status_code, 200, response.json)
+            snapshots[ref] = self.actions(ref)[0]
+        moved = self.actions(week)[0]
+        response = self.client.put('/api/tasks/move', json={'task_id': moved['id'], 'revision': self.read(week)['revision'],
+            'source': {'list': 'week'}, 'target': {'list': 'quarter'}}, headers=self.headers)
+        self.assertEqual(response.status_code, 200, response.json)
+        deleted = self.actions(month)[0]
+        row = self.read(month)
+        row['content']['tasks'] = [task for task in row['content']['tasks'] if task['id'] != deleted['id']]
+        self.assertEqual(self.client.put('/api/lists/month', json=row, headers=self.headers).status_code, 200)
+        self.assertEqual(self.send().json['retired'], 0)
+        self.assertEqual(self.actions(today), [snapshots[today]])
+        self.assertEqual(self.actions(tomorrow), [snapshots[tomorrow]])
+        self.assertEqual(self.actions(week), [])
+        self.assertEqual(self.actions(month), [])
+        self.assertEqual(self.actions(('planning_lists', 'quarter')), [moved])
+        for _ in range(2):
+            result = self.send(self.action_plan())
+            self.assertEqual((result.json['added'], result.json['updated']), (0, 0))
+        for action, state in [(snapshots[today], 'completed'), (snapshots[tomorrow], 'manual'), (moved, 'moved'), (deleted, 'deleted')]:
+            self.assertEqual(self.ledger(action['id'])['state'], state)
+
+    def test_moved_in_action_uses_only_the_action_slot_and_never_blocks_a_call_goal(self):
+        self.send(self.action_plan())
+        ref = ('planning_lists', 'week')
+        moved = self.actions(ref)[0]
+        response = self.client.put('/api/tasks/move', json={'task_id': moved['id'], 'revision': self.read(ref)['revision'],
+            'source': {'list': 'week'}, 'target': {'list': 'days', 'date': '2026-12-04'}}, headers=self.headers)
+        self.assertEqual(response.status_code, 200, response.json)
+        self.day_mock.return_value = '2026-12-04'
+        result = self.send(self.action_plan())
+        today = ('days', '2026-12-04')
+        self.assertEqual(result.json['periods']['today']['added'], 1)
+        self.assertEqual(result.json['periods']['today']['skipped'], 1)
+        self.assertEqual(len(self.choices(today)), 1)
+        self.assertEqual(self.actions(today), [moved])
+
+    def test_action_has_same_uuid_when_tomorrow_becomes_today(self):
+        self.send(self.action_plan())
+        ref = ('days', '2026-12-03')
+        original = self.actions(ref)[0]
+        self.day_mock.return_value = '2026-12-03'
+        result = self.send(self.action_plan())
+        self.assertEqual(result.json['periods']['today']['added'], 0)
+        self.assertEqual(len(self.actions(ref)), 1)
+        self.assertEqual(self.actions(ref)[0]['id'], original['id'])
+
+    def test_action_payload_rejects_duplicates_unknowns_legacy_mixing_and_invalid_text(self):
+        self.send()
+        snapshot = [self.read(ref) for ref in self.refs()]
+        cases = []
+        body = self.action_plan()
+        body['periods']['today']['tasks'] = [body['periods']['today']['tasks'][1]]
+        cases.append(body)
+        for extra in [
+                {'key': 'priority_action', 'text': 'Duplicate action'},
+                {'key': 'main', 'text': 'BMT: Mixed legacy goal'},
+                {'key': 'unknown', 'text': 'Unknown action'}]:
+            body = self.action_plan()
+            body['periods']['today']['tasks'].append(extra)
+            cases.append(body)
+        body = self.plan()
+        body['periods']['today']['tasks'].append(copy.deepcopy(body['periods']['today']['tasks'][0]))
+        cases.append(body)
+        for text in ['', '  leading space', 'bad\nline', 'x' * 501, 123]:
+            body = self.action_plan()
+            body['periods']['today']['tasks'][1]['text'] = text
+            cases.append(body)
+        body = self.action_plan()
+        body['periods']['today']['tasks'][1]['extra'] = True
+        cases.append(body)
+        for body in cases:
+            self.assertEqual(self.send(body).status_code, 400)
+        self.assertEqual([self.read(ref) for ref in self.refs()], snapshot)
+
+    def test_valid_goal_and_action_are_prevalidated_before_a_later_invalid_period_writes_anything(self):
+        body = self.action_plan()
+        body['periods']['tomorrow']['period'] = 'invalid'
+        result = self.send(body)
+        self.assertEqual(result.status_code, 400)
+        self.assertEqual(result.json['error'], 'Use the actual date, Monday or first day of the month for each period.')
+        with notes.db() as con:
+            self.assertEqual(con.execute('SELECT COUNT(*) FROM days').fetchone()[0], 0)
+            self.assertIsNone(con.execute("SELECT 1 FROM sqlite_master WHERE name='bmt_priority_ledger'").fetchone())
+
+    def test_action_first_payload_still_creates_an_independent_call_goal_slot(self):
+        body = self.action_plan()
+        for period in body['periods'].values():
+            period['tasks'].reverse()
+        result = self.send(body)
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual(result.json['added'], 8)
+        for ref in self.refs():
+            self.assertEqual(len(self.choices(ref)), 1)
+            self.assertEqual(len(self.actions(ref)), 1)
 
 
 if __name__ == '__main__':
