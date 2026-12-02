@@ -233,6 +233,35 @@ async function checkDayChange() {
 document.addEventListener('visibilitychange', () => { if (document.hidden && dirty) save(); else if (!document.hidden) checkDayChange(); });
 window.addEventListener('focus', checkDayChange);
 setInterval(checkDayChange, 60000);
+// Pick up managed priorities without replacing an active capture or pending edits.
+let refreshingCurrentDay = false;
+function idleForDayRefresh() {
+  const active = document.activeElement;
+  return currentDay && !dirty && !saving && !movingTask && !rollingDay && !listening && !keepListening
+    && !document.hidden && !$('#day-page').inert
+    && !(active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName));
+}
+async function refreshCurrentDay() {
+  if (refreshingCurrentDay || !idleForDayRefresh()) return;
+  const day = currentDay, requestId = navigation, beforeRevision = revision;
+  const draft = state.draft || '', capture = $('#capture').value;
+  refreshingCurrentDay = true;
+  try {
+    const response = await fetch(APP_BASE + '/api/days/' + day, {cache: 'no-store'});
+    if (!response.ok) return;
+    const data = await response.json();
+    if (!idleForDayRefresh() || currentDay !== day || navigation !== requestId || revision !== beforeRevision
+        || data.revision === revision || (data.content.draft || '') !== draft || $('#capture').value !== capture) return;
+    const x = window.scrollX, y = window.scrollY;
+    state = data.content; state.habits ||= {}; revision = data.revision;
+    renderTasks(); window.scrollTo(x, y);
+    $('#save-status').textContent = 'Saved';
+  } catch (_) { /* A passive refresh must not replace manual save/retry state. */ }
+  finally { refreshingCurrentDay = false; }
+}
+setInterval(refreshCurrentDay, 60000);
+window.addEventListener('focus', refreshCurrentDay);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshCurrentDay(); });
 // Switch at the Mac/phone's local midnight; the interval also catches sleep/wake.
 function scheduleMidnight() {
   const now = new Date(), midnight = new Date(now);

@@ -132,8 +132,39 @@ async function refreshUnfinished() {
   const today = new Date().toDateString();
   if (today === queueDay) return;
   refreshingQueue = true;
-  try { await init(); queueDay = today; } finally { refreshingQueue = false; }
+  try { if (await refreshPriorities(true)) queueDay = today; } finally { refreshingQueue = false; }
 }
 setInterval(refreshUnfinished, 15000);
 window.addEventListener('focus', refreshUnfinished);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshUnfinished(); });
+
+// Shared week/month lists do not change their period automatically. Refresh clean
+// views for incoming BMT tasks, preserving capture text and pending manual edits.
+let refreshingPriorities = false;
+function idleForPriorityRefresh(midnight = false) {
+  const active = document.activeElement;
+  return (midnight || ['week', 'month'].includes(listKey)) && !dirty && !saving && !movingTask && (!refreshingQueue || midnight)
+    && !listening && !keepListening && !document.hidden && !$('#general-page').inert
+    && !(active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName));
+}
+async function refreshPriorities(midnight = false) {
+  if (refreshingPriorities || !idleForPriorityRefresh(midnight)) return false;
+  const beforeRevision = revision, draft = content.draft || '', capture = $('#general-capture').value;
+  refreshingPriorities = true;
+  try {
+    const response = await fetch(listApi, {cache: 'no-store'});
+    if (!response.ok) return false;
+    const data = await response.json();
+    if (!idleForPriorityRefresh(midnight) || revision !== beforeRevision
+        || (data.content.draft || '') !== draft || $('#general-capture').value !== capture) return false;
+    if (data.revision === revision) return true;
+    const x = window.scrollX, y = window.scrollY;
+    content = data.content; revision = data.revision;
+    render(); window.scrollTo(x, y); $('#save-status').textContent = 'Saved';
+    return true;
+  } catch (_) { return false; /* Keep the current document and manual save/retry state. */ }
+  finally { refreshingPriorities = false; }
+}
+setInterval(refreshPriorities, 60000);
+window.addEventListener('focus', () => refreshPriorities());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshPriorities(); });

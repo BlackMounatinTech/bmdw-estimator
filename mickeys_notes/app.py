@@ -162,6 +162,16 @@ def planning_data(list_key):
             return jsonify(error='This list changed in another tab. Reload before editing.'), 409
         return jsonify(revision=payload['revision'] + 1)
 
+@app.put('/api/integrations/bmt-priorities')
+def bmt_priorities():
+    from .bmt_priorities import apply_plan
+    try:
+        with db() as con:
+            result = apply_plan(con, request.get_json(silent=True), current_day())
+        return jsonify(result)
+    except ValueError as error:
+        return jsonify(error=str(error)), 400
+
 @app.put('/api/finished/<task_id>/delete')
 def delete_finished(task_id):
     with db() as con:
