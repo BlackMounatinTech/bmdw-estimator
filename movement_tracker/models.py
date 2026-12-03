@@ -1,0 +1,70 @@
+from datetime import date
+from typing import Literal, Optional
+from pydantic import BaseModel, Field, ConfigDict, field_validator
+
+class Model(BaseModel):
+    model_config = ConfigDict(extra='ignore', allow_inf_nan=False)
+
+class Food(Model):
+    id: str = Field(max_length=100)
+    name: str = Field(min_length=1,max_length=1000)
+    kcal: float = Field(ge=0,le=15000)
+    protein: float = Field(ge=0,le=1000)
+    carbs: float = Field(ge=0,le=2000)
+    fat: float = Field(ge=0,le=1500)
+    fiber: float = Field(default=0,ge=0,le=300)
+    source: str = Field(default='Manual estimate',max_length=1000)
+    replaces: Optional[str] = Field(default=None,max_length=100)
+
+class Day(Model):
+    checks: dict[str,bool] = Field(default_factory=dict,max_length=300)
+    logs: list[Food] = Field(default_factory=list,max_length=100)
+    mealIntakes: dict[str,Food] = Field(default_factory=dict,max_length=20)
+    loads: dict[str,str] = Field(default_factory=dict,max_length=100)
+    notes: str = Field(default='',max_length=10000)
+    water: int = Field(default=0,ge=0,le=30)
+    pain: float = Field(default=0,ge=0,le=10)
+    energy: float = Field(default=3,ge=1,le=5)
+    kneeMode: bool = False
+    weight: str = Field(default='',max_length=20)
+    waist: str = Field(default='',max_length=20)
+    walkMinutes: float = Field(default=0,ge=0,le=600)
+    sleep: str = Field(default='',max_length=10)
+
+    @field_validator('loads')
+    @classmethod
+    def load_sizes(cls,value):
+        if any(len(k)>100 or len(v)>100 for k,v in value.items()): raise ValueError('Load entry too long')
+        return value
+
+class Settings(Model):
+    start: str
+    calories: int = Field(ge=2300,le=3500)
+    maintenance: int = Field(ge=2400,le=5000)
+    age: int = Field(ge=18,le=90)
+    sex: Literal['unspecified','male','female']
+    activity: float = Field(ge=1.2,le=1.9)
+    weight: float = Field(ge=100,le=400)
+    height: float = Field(ge=48,le=90)
+
+    @field_validator('start')
+    @classmethod
+    def valid_start(cls,value):
+        if date.fromisoformat(value).isoformat()!=value: raise ValueError('Invalid date')
+        return value
+
+class State(Model):
+    settings: Settings
+    days: dict[str,Day] = Field(max_length=400)
+    shopping: dict[str,bool] = Field(max_length=100)
+
+    @field_validator('days')
+    @classmethod
+    def valid_dates(cls,value):
+        for key in value:
+            if date.fromisoformat(key).isoformat()!=key: raise ValueError('Invalid date')
+        return value
+
+class Save(Model):
+    revision: int = Field(ge=0,strict=True)
+    state: State

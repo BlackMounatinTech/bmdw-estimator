@@ -1,0 +1,1 @@
+{"name":"mickeys-movement-render","private":true,"type":"module","scripts":{"build":"node build.mjs"},"dependencies":{"react":"19.2.6","react-dom":"19.2.6","lucide-react":"1.31.0","zod":"3.25.76"},"devDependencies":{"esbuild":"0.28.0"}}

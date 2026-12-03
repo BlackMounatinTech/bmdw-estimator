@@ -14,4 +14,6 @@ os.environ['SECRET_KEY'] = hashlib.sha256(('mickeys-notes-session-v1:' + passwor
 from mickeys_notes.app import app as notes
 # The owner explicitly approved opening notes without authentication.
 notes.config.update(PUBLIC_ACCESS=True, SESSION_COOKIE_NAME='mickeys_notes_session', SESSION_COOKIE_PATH='/notes')
-app = DispatcherMiddleware(Response('Not found', status=404), {'/notes': notes})
+from movement_tracker.app import create_app as create_movement_app
+movement = create_movement_app()
+app = DispatcherMiddleware(Response('Not found', status=404), {'/notes': notes, '/movement': movement})

@@ -23,3 +23,8 @@ Screenshot*.jpg
 
 # Personal Notes documents and recordings live on the persistent data disk.
 mickeys_notes/data/
+
+# Movement tracker: dependencies, local records and test artifacts
+movement_tracker/frontend/node_modules/
+movement_tracker/data/
+movement_tracker/__pycache__/
