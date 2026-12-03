@@ -107,8 +107,15 @@ export function mealsFor(index:number,target:number):Meal[] {
   }
   return base;
 }
+export function eatenItems(day:Day,meals:Meal[]):FoodLog[] {
+ const planned=meals.filter(m=>day.checks[`meal-${m.id}`]&&!day.logs.some(l=>l.replaces===m.id)).map(m=>{
+  const recorded=day.mealIntakes[m.id]??m;
+  return {id:`planned-${m.id}`,name:'name' in recorded?recorded.name:m.title,kcal:recorded.kcal,protein:recorded.protein,carbs:recorded.carbs,fat:recorded.fat,fiber:recorded.fiber,source:'source' in recorded?recorded.source:'Planned portion estimate'};
+ });
+ return [...planned,...day.logs];
+}
 export function intake(day:Day,meals:Meal[]) {
-  return rounded(sum([...meals.filter(m=>day.checks[`meal-${m.id}`]&&!day.logs.some(l=>l.replaces===m.id)).map(m=>day.mealIntakes[m.id]??m),...day.logs]));
+ return rounded(sum(eatenItems(day,meals)));
 }
 export type Exercise={id:string;name:string;sets:number;reps:string;rest:number;load:string;cue:string};
 const e=(id:string,name:string,sets:number,reps:string,rest:number,load:string,cue:string):Exercise=>({id,name,sets,reps,rest,load,cue});

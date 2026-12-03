@@ -44,3 +44,7 @@ The Today instruction uses the live Vancouver clock, selected date, consumed mea
 A collapsed Workout section shows the reported completed movements, or each planned lift’s set progress, reps and trial/recorded load. Full exercise details remain available on demand. Selecting Today in navigation returns to the actual live day after browsing history.
 
 Domain checks cover meal-to-recovery transitions, short remaining walks, no extra walk after the goal, knee limits, evening routines and historical/future dates. Browser clock tests verified that completing the meal yields recovery until the next meal, a 12:30 time transition changes the prompt without reloading, and a knee check-in changes it to recovery. Simulated test records remained in isolated preview storage.
+
+## Food dropdown
+
+Today now has a collapsed Food section alongside Workout. It lists only checked planned-meal snapshots and actual food logs, with calories beside each entry and a day total. Meal replacements suppress the original planned meal so they count once. The intake total and dropdown share the same `eatenItems` helper. Add food and full-log editing remain available on demand. Domain checks cover empty dates, retained portion snapshots and replacements; isolated browser checks verified the seven-entry current record, matching totals and date separation at phone width.
