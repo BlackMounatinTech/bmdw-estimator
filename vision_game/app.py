@@ -3,6 +3,7 @@ import json
 import os
 import secrets
 import sqlite3
+import shutil
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
@@ -11,7 +12,7 @@ from flask import Flask, jsonify, request, send_from_directory, session
 from pydantic import BaseModel, Field, ConfigDict, ValidationError, field_validator
 from .config import DEFAULT_PROFILE
 
-VERSION='vision-game-20261203-v2'
+VERSION='vision-game-20261203-v3'
 BASE=Path(__file__).parent
 class Model(BaseModel):
     model_config=ConfigDict(extra='ignore')
@@ -82,7 +83,12 @@ def create_app(data_dir=None,notes_module=None):
     def sw():
         r=send_from_directory(BASE/'static','sw.js');r.headers['Service-Worker-Allowed']='/vision/';return r
     @app.get('/healthz')
-    def health():return jsonify(status='ok',version=VERSION)
+    def health():
+        space=shutil.disk_usage(data)
+        persistent=os.path.ismount(root) and data.resolve().is_relative_to(root.resolve())
+        return jsonify(status='ok',version=VERSION,storage={
+            'persistent':persistent,'writable':os.access(data,os.W_OK),
+            'total_bytes':space.total,'free_bytes':space.free})
 
     def notes_context():
         result={'day':local_day(),'today':[],'week':[],'month':[],'quarter':[],'birthday':[],'available':False}

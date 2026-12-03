@@ -59,4 +59,11 @@ class VisionTests(unittest.TestCase):
         for url in ['/vision/','/vision/sw.js','/vision/static/app.js','/vision/static/icon-192.png']:
             with self.client.get(url) as r:self.assertEqual(r.status_code,200)
         self.assertEqual(self.post('notes',{'session_id':'missing'}).status_code,409)
+    def test_health_reports_actual_storage(self):
+        health=self.client.get('/vision/healthz').json
+        self.assertEqual(health['status'],'ok')
+        self.assertTrue(health['storage']['writable'])
+        self.assertFalse(health['storage']['persistent'])
+        self.assertGreater(health['storage']['free_bytes'],0)
+        self.assertGreaterEqual(health['storage']['total_bytes'],health['storage']['free_bytes'])
 if __name__=='__main__':unittest.main()

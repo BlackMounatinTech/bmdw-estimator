@@ -4,3 +4,8 @@
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
 .affirmations{margin:1.5rem 0}.affirmations p{font-size:1.3rem;line-height:1.5;color:#d6ff8c;border-left:3px solid #d6ff8c;padding:.75rem 1rem;margin:1rem 0}
+/* Keep standalone phone controls clear of notches and easy to tap. */
+.top{height:calc(79px + env(safe-area-inset-top,0px));padding-top:calc(18px + env(safe-area-inset-top,0px))}
+.bottom-nav button,.bottom-nav a{min-height:44px;display:flex;align-items:center;justify-content:center}
+.round-bottom button{min-height:44px;min-width:44px}
+@media(max-width:600px){.top{height:calc(65px + env(safe-area-inset-top,0px));padding-top:calc(14px + env(safe-area-inset-top,0px))}}
