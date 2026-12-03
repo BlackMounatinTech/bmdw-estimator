@@ -1,1 +1,1 @@
-"""Mickey's Movement: a password-protected Render application."""
+"""Mickey’s Movement: public access requested by the owner."""
