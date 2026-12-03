@@ -13,6 +13,8 @@ export const foods: Record<string,Food> = {
   potato:f("Potato","potato","medium, about a fist; skin on",170,4,37,0,4),
   bokchoy:f("Bok choy","cup","cooked",25,2,4,0,2), blueberries:f("Blueberries","cup","frozen, unsweetened",85,1,21,0.5,4),
   oil:f("Olive oil","tsp","level teaspoon; count cooking oil",40,0,0,4.5),
+  onion:f("White onion","onion","medium onion, about 110 g",45,1,10,0,2),
+  garlic:f("Garlic","clove","garlic clove, about 3 g",5,0.2,1,0,0.1),
   yogurt:f("Plain Greek yogurt","cup","0–2%; check tub label",150,25,10,2,0,true),
   banana:f("Banana","banana","medium",110,1,28,0,3,true), apple:f("Apple","apple","medium",100,0,26,0,4,true),
   oats:f("Oats","half-cup","½ cup dry",160,5,28,3,4,true), vegetables:f("Mixed vegetables","cup","plain frozen, cooked",65,3,12,0.5,4,true),
@@ -30,12 +32,19 @@ export type Ingredient = {key:string;qty:number};
 export type Meal = Macros & {id:string;time:string;title:string;ingredients:Ingredient[];prep:string};
 export const portion=(i:Ingredient)=>{
   const food=foods[i.key], n=Number(i.qty.toFixed(2));
+  if(i.key==="onion")return `${n} medium white onion${n>1?"s":""}`;
   if(["egg","potato","apple","banana"].includes(food.unit))return `${n} ${food.name.toLowerCase()}${n===1?"":"s"}`;
   const unit=["tsp","tbsp","half-cup"].includes(food.unit)?food.unit:food.unit+(n===1?"":"s");
   return `${n} ${unit} ${food.name.toLowerCase()}`;
 };
 export const ingredientMacros=(i:Ingredient):Macros=>({kcal:foods[i.key].kcal*i.qty,protein:foods[i.key].protein*i.qty,carbs:foods[i.key].carbs*i.qty,fat:foods[i.key].fat*i.qty,fiber:foods[i.key].fiber*i.qty});
-const meal=(id:string,time:string,title:string,items:[string,number][],prep:string):Meal=>{const ingredients=items.map(([key,qty])=>({key,qty}));return {...rounded(sum(ingredients.map(ingredientMacros))),id,time,title,ingredients,prep};};
+const meal=(id:string,time:string,title:string,items:[string,number][],prep:string):Meal=>{
+  const main=id==="lunch"||id==="dinner";
+  const ingredients=items.map(([key,qty])=>({key,qty}));
+  if(main)ingredients.push({key:"onion",qty:0.5},{key:"garlic",qty:1});
+  const aromatics=" Use half a medium white onion and one garlic clove. Soften the onion in a splash of water or the oil already listed; stir in the garlic near the end. These portions are included in the calories. Log any additional oil or butter.";
+  return {...rounded(sum(ingredients.map(ingredientMacros))),id,time,title,ingredients,prep:prep+(main?aromatics:"")};
+};
 const breakfasts = [
   ()=>meal("breakfast","06:15","Eggs, toast & blueberries",[["egg",2],["bread",2],["milk",1],["blueberries",0.5]],"Scramble in a non-stick pan. Milk on the side; berries thaw overnight. Add any cooking oil separately."),
   ()=>meal("breakfast","06:15","Eggs, blueberry toast & milk",[["bread",2],["milk",1],["blueberries",1],["egg",2]],"Toast your existing bread; serve with blueberries, milk and boiled or poached eggs. No oats or additional groceries needed."),
