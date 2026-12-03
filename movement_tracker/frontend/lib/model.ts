@@ -5,7 +5,11 @@ export const foodLogSchema = z.object({
   fiber: z.number().min(0).max(300).default(0), source: z.string().max(1000).default("Manual estimate"),
   replaces: z.string().max(100).optional(),
 });
+const mealPlanSchema=z.object({id:z.string().max(100),time:z.string().max(100),title:z.string().max(200),ingredients:z.array(z.object({key:z.string().max(100),qty:z.number().min(0).max(30)})).max(30),prep:z.string().max(3000),kcal:z.number().min(0).max(15000),protein:z.number().min(0).max(1000),carbs:z.number().min(0).max(2000),fat:z.number().min(0).max(1500),fiber:z.number().min(0).max(300)});
+const workoutPlanSchema=z.object({title:z.string().max(200),tag:z.string().max(100),duration:z.string().max(100),cardio:z.number().min(0).max(600),note:z.string().max(5000),exercises:z.array(z.object({id:z.string().max(100),name:z.string().max(200),sets:z.number().int().min(0).max(10),reps:z.string().max(100),rest:z.number().min(0).max(600),load:z.string().max(200),cue:z.string().max(1000)})).max(10)});
 export const daySchema = z.object({
+  planOverride:z.object({note:z.string().max(8000),meals:z.array(mealPlanSchema).max(10),workout:workoutPlanSchema}).optional(),
+  completedTraining:z.object({title:z.string().max(200),items:z.array(z.object({name:z.string().max(200),detail:z.string().max(2000)})).max(15)}).optional(),
   journal: z.array(z.object({id:z.string().max(100),text:z.string().min(1).max(10000),time:z.string().max(80),walkingMinutes:z.number().min(0).max(600)})).max(100).default([]),
   updateDraft: z.string().max(10000).default(""),
   checks: z.record(z.boolean()).default({}), logs: z.array(foodLogSchema).max(100).default([]),

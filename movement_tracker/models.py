@@ -22,7 +22,55 @@ class JournalEntry(Model):
     time: str = Field(max_length=80)
     walkingMinutes: float = Field(ge=0,le=600)
 
+class Ingredient(Model):
+    key: str = Field(max_length=100)
+    qty: float = Field(ge=0,le=30)
+
+class MealPlan(Model):
+    id: str = Field(max_length=100)
+    time: str = Field(max_length=100)
+    title: str = Field(max_length=200)
+    ingredients: list[Ingredient] = Field(max_length=30)
+    prep: str = Field(max_length=3000)
+    kcal: float = Field(ge=0,le=15000)
+    protein: float = Field(ge=0,le=1000)
+    carbs: float = Field(ge=0,le=2000)
+    fat: float = Field(ge=0,le=1500)
+    fiber: float = Field(ge=0,le=300)
+
+class ExercisePlan(Model):
+    id: str = Field(max_length=100)
+    name: str = Field(max_length=200)
+    sets: int = Field(ge=0,le=10)
+    reps: str = Field(max_length=100)
+    rest: float = Field(ge=0,le=600)
+    load: str = Field(max_length=200)
+    cue: str = Field(max_length=1000)
+
+class WorkoutPlan(Model):
+    title: str = Field(max_length=200)
+    tag: str = Field(max_length=100)
+    duration: str = Field(max_length=100)
+    cardio: float = Field(ge=0,le=600)
+    note: str = Field(max_length=5000)
+    exercises: list[ExercisePlan] = Field(max_length=10)
+
+class PlanOverride(Model):
+    note: str = Field(max_length=8000)
+    meals: list[MealPlan] = Field(max_length=10)
+    workout: WorkoutPlan
+
+class TrainingItem(Model):
+    name: str = Field(max_length=200)
+    detail: str = Field(max_length=2000)
+
+class CompletedTraining(Model):
+    title: str = Field(max_length=200)
+    items: list[TrainingItem] = Field(max_length=15)
+
 class Day(Model):
+    planOverride: Optional[PlanOverride] = None
+    completedTraining: Optional[CompletedTraining] = None
     journal: list[JournalEntry] = Field(default_factory=list,max_length=100)
     updateDraft: str = Field(default="",max_length=10000)
     checks: dict[str,bool] = Field(default_factory=dict,max_length=300)

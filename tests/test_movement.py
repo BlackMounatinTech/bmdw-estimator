@@ -46,6 +46,14 @@ class MovementTests(unittest.TestCase):
         self.assertEqual(day['water'],6)
         self.assertTrue(day['checks']['end-check'])
 
+    def test_adjusted_day_and_unknown_workout_reps_are_preserved(self):
+        day={'planOverride':{'note':'Recovery after completed training','meals':[{'id':'lunch','time':'12:00','title':'Chicken','ingredients':[{'key':'chicken','qty':2}],'prep':'Poach','kcal':340,'protein':62,'carbs':0,'fat':8,'fiber':0}],'workout':{'title':'Recover','tag':'RECOVERY','duration':'No further lifting','cardio':20,'note':'Optional easy walk','exercises':[]}},'completedTraining':{'title':'Reported morning session','items':[{'name':'Deadlifts','detail':'225 lb, a few reps at 315 lb, then 135 lb. Sets and exact reps unknown.'}]}}
+        self.assertEqual(self.save({**STATE,'days':{'2026-12-03':day}}).status_code,200)
+        saved=self.client.get('/movement/api/state').json['state']['days']['2026-12-03']
+        self.assertEqual(saved['planOverride']['meals'][0]['kcal'],340)
+        self.assertIn('exact reps unknown',saved['completedTraining']['items'][0]['detail'])
+        self.assertEqual(saved['planOverride']['workout']['exercises'],[])
+
     def test_data_and_session_secret_survive_app_restart(self):
         example={**STATE,'days':{'2026-12-03':{'checks':{'meal-pre':True},'notes':'Local test record','water':2}}}
         self.assertEqual(self.save(example).status_code,200)

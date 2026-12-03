@@ -10,7 +10,7 @@ from flask import Flask, jsonify, redirect, request, send_from_directory, sessio
 from pydantic import ValidationError
 from .models import Save
 
-VERSION = 'movement-render-20261203-daily-log-v5'
+VERSION = 'movement-render-20261203-adjusted-day-v6'
 BASE = Path(__file__).parent
 def create_app(data_dir=None):
     app=Flask(__name__,static_folder=None)

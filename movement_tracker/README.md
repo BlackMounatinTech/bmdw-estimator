@@ -20,3 +20,7 @@ Daily updates sit immediately below the totals, beside the end-of-day water/knee
 Strength days now use 3–4 movements and visible trial starting loads, with a dated upper/lower split. ACSM’s 2026 guidance is linked in the Plan guide. Bodyweight alone does not determine lifting capacity; effort, technique and knee response govern progression.
 
 Domain checks: bundle `frontend/checks.ts` with the installed esbuild using `--bundle --platform=node --format=esm` and run the output with Node. Covers walking sums, future-walk/driving exclusions, food extraction, legacy defaults and all 30 simple sessions. Python round-trip tests cover journal, drafts, walking and check-in fields. Local browser checks cover top placement, saved updates and drafts, date separation, reviewed food, walking totals, check-ins, visible weights and mobile width. Dictation event handling was checked with a simulated recognizer; real hardware remains a device check.
+
+## Adjusted days
+
+A date can retain a `completedTraining` report (text preserves unknown sets/reps) and a `planOverride` containing the remaining meals and recovery session. All are part of the validated, revision-protected state, with no report values baked into the shipped source. Old days and the base 30-day schedule remain compatible. Adjusted days show the completed session, remaining meals and a projected total including already logged intake.
