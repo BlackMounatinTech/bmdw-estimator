@@ -7,4 +7,5 @@
 </nav>
 <div class="story-navigation">
   <a class="story-button" href="{{ url_for('story.show') }}"{% if request.endpoint and request.endpoint.startswith('story.') %} aria-current="page"{% endif %}>The Story</a>
+  <a class="story-button" href="/vision/">Vision Break</a>
 </div>

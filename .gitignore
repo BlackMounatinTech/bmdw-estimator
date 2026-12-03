@@ -28,3 +28,6 @@ mickeys_notes/data/
 movement_tracker/frontend/node_modules/
 movement_tracker/data/
 movement_tracker/__pycache__/
+
+# Vision practice records remain on the persistent disk
+vision_game/data/

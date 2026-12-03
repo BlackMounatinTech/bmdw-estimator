@@ -3,6 +3,11 @@
     auto_https off
 }
 :{$PORT} {
+    @visionRoot path /vision
+    redir @visionRoot /vision/ 308
+    handle /vision/* {
+        reverse_proxy 127.0.0.1:8502
+    }
     @movementRoot path /movement
     redir @movementRoot /movement/ 308
     handle /movement/* {

@@ -16,4 +16,7 @@ from mickeys_notes.app import app as notes
 notes.config.update(PUBLIC_ACCESS=True, SESSION_COOKIE_NAME='mickeys_notes_session', SESSION_COOKIE_PATH='/notes')
 from movement_tracker.app import create_app as create_movement_app
 movement = create_movement_app()
-app = DispatcherMiddleware(Response('Not found', status=404), {'/notes': notes, '/movement': movement})
+from vision_game.app import create_app as create_vision_app
+from importlib import import_module
+vision = create_vision_app(notes_module=import_module('mickeys_notes.app'))
+app = DispatcherMiddleware(Response('Not found', status=404), {'/notes': notes, '/movement': movement, '/vision': vision})
