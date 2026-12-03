@@ -24,3 +24,7 @@ Domain checks: bundle `frontend/checks.ts` with the installed esbuild using `--b
 ## Adjusted days
 
 A date can retain a `completedTraining` report (text preserves unknown sets/reps) and a `planOverride` containing the remaining meals and recovery session. All are part of the validated, revision-protected state, with no report values baked into the shipped source. Old days and the base 30-day schedule remain compatible. Adjusted days show the completed session, remaining meals and a projected total including already logged intake.
+
+## Grocery constraint
+
+Michael clarified on December 3, 2026: planned meals must use only his listed groceries. He does not currently have Greek yogurt. The base 30-day meal plan therefore excludes yogurt, oats, apples, bananas and mixed vegetables. It uses the listed eggs, meats, sardines, milk, bread, rice, potatoes, pasta, peas, bok choy, frozen blueberries, spreads, cheese, pantry ramen/KD/soup, and olive oil. The broader food-estimation dictionary can still recognize outside foods for logging; those are not required groceries. Shopping is optional restocking/supplies, not a requirement to buy new foods. KD can use his milk without butter.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {parseDailyUpdate} from './lib/daily-updates';
-import {workoutFor} from './lib/plan';
+import {workoutFor,mealsFor} from './lib/plan';
 import {blankDay,stateSchema} from './lib/model';
 assert.equal(parseDailyUpdate('I walked to the shop for 10 minutes, walked home for 5 minutes, and had two eggs.').walkingMinutes,15);
 assert.equal(parseDailyUpdate('I walked for ten minutes and walked for five minutes.').walkingMinutes,15);
@@ -10,6 +10,12 @@ assert.equal(parseDailyUpdate('I walked to work for 0.5 hours.').walkingMinutes,
 assert.ok(parseDailyUpdate('Walked for 10 minutes. I had two eggs and toast.').foodText.includes('two eggs'));
 assert.equal(blankDay().journal.length,0);
 for(let i=0;i<30;i++){
+ const planned=mealsFor(i,2600);
+ const unavailable=new Set(['yogurt','oats','apple','banana','vegetables']);
+ assert.ok(planned.every(m=>m.ingredients.every(i=>!unavailable.has(i.key))),`Unlisted ingredient on day ${i+1}`);
+ const calories=planned.reduce((n,m)=>n+m.kcal,0),protein=planned.reduce((n,m)=>n+m.protein,0);
+ assert.ok(Math.abs(calories-2600)<=35,`Day ${i+1}: ${calories} kcal`);
+ assert.ok(protein>=180,`Day ${i+1}: ${protein} g protein`);
  const w=workoutFor(i);
  assert.ok(w.exercises.length===0||w.exercises.length>=3&&w.exercises.length<=4);
  assert.ok(w.exercises.every(e=>e.load.length>0));

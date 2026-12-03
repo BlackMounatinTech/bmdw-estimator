@@ -21,7 +21,7 @@ export const foods: Record<string,Food> = {
   cheese:f("Cheese","slice","thin 20 g slice; about two thumbs",80,5,0,7), bacon:f("Bacon","slice","cooked standard slice",50,3,0,4),
   ramen:f("Buldak ramen","packet","whole prepared packet; label varies",560,12,85,19,3),
   mrnoodles:f("Mr. Noodles","packet","whole packet; label varies",390,8,54,15,2),
-  kd:f("Kraft Dinner","cup","prepared with milk/butter as label; varies",360,11,50,13,2),
+  kd:f("Kraft Dinner","cup","prepared with your milk, no butter; estimate varies",360,11,50,13,2),
   soup:f("Chunky steak & potato soup","cup","250 mL; check exact can",180,10,23,5,3),
   sriracha:f("Sriracha","tsp","teaspoon",5,0,1,0), coffee:f("Black coffee / plain tea","cup","no sugar, milk or cream",2,0,0,0),
   hashbrowns:f("Hash browns","cup","restaurant-style fried, estimated",350,4,40,20,4),
@@ -38,24 +38,24 @@ export const ingredientMacros=(i:Ingredient):Macros=>({kcal:foods[i.key].kcal*i.
 const meal=(id:string,time:string,title:string,items:[string,number][],prep:string):Meal=>{const ingredients=items.map(([key,qty])=>({key,qty}));return {...rounded(sum(ingredients.map(ingredientMacros))),id,time,title,ingredients,prep};};
 const breakfasts = [
   ()=>meal("breakfast","06:15","Eggs, toast & blueberries",[["egg",2],["bread",2],["milk",1],["blueberries",0.5]],"Scramble in a non-stick pan. Milk on the side; berries thaw overnight. Add any cooking oil separately."),
-  ()=>meal("breakfast","06:15","Blueberry oats & eggs",[["oats",1],["milk",1],["blueberries",1],["egg",2]],"Cook oats in milk; add berries. Boil or poach the eggs."),
+  ()=>meal("breakfast","06:15","Eggs, blueberry toast & milk",[["bread",2],["milk",1],["blueberries",1],["egg",2]],"Toast your existing bread; serve with blueberries, milk and boiled or poached eggs. No oats or additional groceries needed."),
   ()=>meal("breakfast","06:15","Egg & cheese toast",[["egg",2],["bread",2],["cheese",1],["blueberries",0.5],["milk",0.5]],"Toast bread; top with eggs and a thin cheese slice. Berries and milk alongside."),
   ()=>meal("breakfast","06:15","Bacon breakfast plate",[["egg",2],["bacon",2],["bread",2],["milk",0.5],["blueberries",0.5]],"Bake bacon, drain it; poach the eggs. Include all extras if you eat out."),
 ];
 const lunches = [
   ()=>meal("lunch","12:00","Chicken, rice & peas",[["chicken",2],["rice",1],["peas",1],["oil",1],["sriracha",1]],"Batch-cook chicken and rice. Heat peas; finish with measured oil and Sriracha."),
   ()=>meal("lunch","12:00","Beef & rice bowl",[["beef",1.5],["rice",1],["peas",1],["bokchoy",1],["sriracha",1]],"Drain lean beef well; serve over rice with cooked greens and peas."),
-  ()=>meal("lunch","12:00","Sardine & chicken rice bowl",[["sardines",1],["chicken",1],["rice",1],["vegetables",1],["oil",1]],"Drain sardines. Combine with pre-cooked chicken, rice and vegetables. No extra oil beyond the teaspoon."),
+  ()=>meal("lunch","12:00","Sardine & chicken rice bowl",[["sardines",1],["chicken",1],["rice",1],["bokchoy",2],["oil",1]],"Drain sardines. Combine with pre-cooked chicken, rice and bok choy. No extra oil beyond the teaspoon."),
   ()=>meal("lunch","12:00","Chicken noodle bowl",[["chicken",2],["ramen",0.5],["peas",0.5],["bokchoy",2]],"Use half the noodle packet and half the sauce, split before cooking. Add chicken and vegetables. Save the other half; label calories vary."),
   ()=>meal("lunch","12:00","Steak & potato lunch",[["steak",1.5],["potato",1.5],["peas",0.5],["oil",1]],"Trim steak. Bake potatoes; measure the oil. Add peas."),
 ];
 const dinners = [
   ()=>meal("dinner","18:00","Steak, potatoes & greens",[["steak",1.5],["potato",1],["bokchoy",2],["oil",1]],"Grill steak, bake the potato and sauté greens using only the measured oil."),
-  ()=>meal("dinner","18:00","Chicken parmesan pasta",[["chicken",1.5],["pasta",1.25],["vegetables",1],["parmesan",2],["oil",1]],"Toss cooked pasta with chicken, vegetables and Parmesan. Count sauce separately if added."),
+  ()=>meal("dinner","18:00","Chicken parmesan pasta",[["chicken",1.5],["pasta",1.25],["bokchoy",2],["parmesan",2],["oil",1]],"Toss cooked pasta with chicken, bok choy and Parmesan. Count sauce separately if added."),
   ()=>meal("dinner","18:00","Beef, peas & baked potato",[["beef",1.5],["potato",1],["peas",1],["bokchoy",1]],"Top a baked potato with drained beef; serve peas and greens on the side."),
   ()=>meal("dinner","18:00","Chicken & rice skillet",[["chicken",2],["rice",1],["bokchoy",2],["oil",1]],"Warm pre-cooked chicken and rice; fold in greens. Keep oil to a measured teaspoon."),
-  ()=>meal("dinner","18:00","Soup, chicken & toast",[["soup",1.5],["chicken",1.5],["bread",2],["vegetables",1]],"Heat soup and chicken thoroughly; add vegetables. Check whether the can contains two servings."),
-  ()=>meal("dinner","18:00","Kraft Dinner, upgraded",[["kd",1],["chicken",1.5],["peas",1]],"Measure one cup of prepared KD, including the label’s milk/butter, then add chicken and peas."),
+  ()=>meal("dinner","18:00","Soup, chicken & toast",[["soup",1.5],["chicken",1.5],["bread",2],["bokchoy",2]],"Heat soup and chicken thoroughly; add bok choy. Check whether the can contains two servings."),
+  ()=>meal("dinner","18:00","Kraft Dinner, upgraded",[["kd",1],["chicken",1.5],["peas",1]],"Make KD using your milk and omit butter. Measure one cup prepared, then add chicken and peas. The estimate is conservative; use the package and actual milk amounts if available. Log any olive oil separately if you add it."),
 ];
 // Ten different menus rotate over the month; workouts progress independently.
 const menus=[[0,0,0],[1,1,1],[2,2,3],[0,3,2],[3,4,1],[1,0,4],[2,1,5],[0,2,2],[1,3,0],[2,4,3]];
@@ -63,9 +63,23 @@ export function mealsFor(index:number,target:number):Meal[] {
   const [b,l,d]=menus[((index%10)+10)%10];
   const pre=meal("pre","04:40","Quick pre-gym toast",[["bread",1],["nutella",1],["honey",1]],"One slice, one LEVEL teaspoon each of Nutella and honey. Water and optional black coffee. On recovery days, have this at breakfast instead.");
   const breakfast=breakfasts[b](), lunch=lunches[l](), dinner=dinners[d]();
-  const snack=meal("snack","15:30","Yogurt, berries & peanut butter",[["yogurt",1],["blueberries",1],["pb",1]],"Plain Greek yogurt, frozen berries and a level tablespoon of peanut butter. Use the tub’s label if different.");
-  const evening=meal("evening","19:30","Milk & fruit",[["milk",0.5],["apple",1]],"Milk plus an apple. Keep this if you’re hungry after dinner; it is included in the day’s plan.");
+  const snack=[
+ ()=>meal("snack","15:30","Chicken toast & blueberries",[["chicken",1],["bread",1],["blueberries",0.5]],"One cooked palm of chicken on a slice of your bread, with half a cup of frozen blueberries. Use pre-cooked chicken; log any added spreads."),
+ ()=>meal("snack","15:30","Eggs, milk & blueberries",[["egg",2],["milk",0.5],["blueberries",0.5]],"Two boiled or poached eggs, half a cup of your milk and half a cup of frozen blueberries. No yogurt required."),
+ ()=>meal("snack","15:30","Sardine toast & blueberries",[["sardines",1],["bread",1],["blueberries",0.5]],"One drained can of your sardines in springwater on one slice of bread, with half a cup of blueberries. Use the can label if different."),
+ ][((index%3)+3)%3]();
+  const evening=meal("evening","19:30","Milk & blueberries",[["milk",0.5],["blueberries",0.5]],"Half a cup of your milk and half a cup of frozen blueberries. This snack is included in the day’s plan; no apples or new food needed.");
   const base=[pre,breakfast,lunch,snack,dinner,evening];
+  // Keep the protein goal using existing pantry proteins, before balancing starch.
+  if(sum(base).protein<180){
+    const current=base[2], key=current.ingredients.some(i=>i.key==="chicken")?"chicken":current.ingredients.some(i=>i.key==="beef")?"beef":"steak";
+    let added=0;
+    while(sum(base).protein<180 && added<2){
+      added+=0.25;
+      const ingredients=current.ingredients.map(i=>i.key===key?{...i,qty:i.qty+added}:i);
+      base[2]={...current,ingredients,...rounded(sum(ingredients.map(ingredientMacros))),prep:current.prep+" Use the protein portion shown above to meet today’s protein goal with your existing groceries."};
+    }
+  }
   // Adjust starch in household increments; keep the protein portions intact.
   let delta=target-sum(base).kcal;
   if(delta< -25) {
@@ -134,14 +148,12 @@ export const mobility=[
 ];
 export const weekNotes=["Establish your baseline. Two sets on most lifts; at least 3 reps in reserve. Learn which ranges feel good during and the next morning.","Build consistency. Use the full listed sets; keep 2–3 reps in reserve. Only increase if last session and next morning were symptom-free.","Progress carefully. When every set reaches the top of its rep range with 2–3 reps left, add 2.5–5 lb per dumbbell or 5–10 lb total next time. Otherwise repeat.","Consolidate. Reduce sets and keep the same or lighter load. Finish feeling better, not exhausted. Days 29–30 repeat the first two sessions at week-four volume."];
 export const shopping=[
- {id:"yogurt",name:"Plain Greek yogurt",amount:"About 2 kg / week",why:"High-protein afternoon snack. Choose plain, 0–2%."},
- {id:"fruit",name:"Apples + bananas",amount:"7 apples; bananas optional",why:"Fibre, quick carbs, easy portable food."},
- {id:"oats",name:"Rolled oats",amount:"One small bag",why:"Breakfast variety and fibre. Swap for your bread if you prefer."},
- {id:"veg",name:"Plain frozen mixed vegetables",amount:"1–2 large bags / week",why:"More vegetable variety alongside peas and bok choy."},
- {id:"bread",name:"Whole-grain bread · next restock",amount:"Use your current bread first",why:"Choose a higher-fibre option next time; log the package calories."},
- {id:"cups",name:"Measuring cups + spoons",amount:"One set, if you don’t have them",why:"Much more reliable than guessing honey, oil, peanut butter and rice."},
- {id:"tape",name:"Soft measuring tape",amount:"One; string + ruler also works",why:"Weekly waist tracking without a bodyweight scale."},
- {id:"physio",name:"Book a knee assessment",amount:"Physio or clinician",why:"Limited range and multi-day flares deserve an assessment before deeper loading or returning to running."},
+ {id:"protein-restock",name:"Chicken, eggs, beef or sardines · only if running low",amount:"Optional restock of foods you already listed",why:"The meal plan uses your existing groceries. No Greek yogurt or new protein foods required."},
+ {id:"produce-restock",name:"Peas, bok choy & frozen blueberries · when needed",amount:"Use what you already have first",why:"These are the vegetables and fruit used in the plan. No apples, bananas or mixed-vegetable purchases required."},
+ {id:"bread",name:"Your usual bread, milk, rice or potatoes · when needed",amount:"Restock only as supplies run low",why:"Use your existing brands and their package labels. No oats or special products required."},
+ {id:"cups",name:"Measuring cups + spoons · optional",amount:"Only if you don’t have them",why:"Useful for rice, milk, honey, oil and spreads when you don’t have a food scale."},
+ {id:"tape",name:"Measuring tape · optional",amount:"String + ruler also works",why:"For a weekly waist check without a bodyweight scale."},
+ {id:"physio",name:"Knee assessment",amount:"Physio or clinician",why:"An assessment can guide the recurring knee range limitation and loading."},
 ];
 export const sources=[
  {title:"ACSM · 2026 resistance training guidance",url:"https://acsm.org/resistance-training-guidelines-update-2026/",note:"Consistency and progressive work on major muscle groups matter more than complex exercise menus. This app uses a repeatable upper/lower split, 3–4 movements per lifting day and recovery days. Starting weights are estimates, not prescriptions based on bodyweight."},
