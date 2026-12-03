@@ -37,7 +37,7 @@ class MovementTests(unittest.TestCase):
         self.assertEqual(self.client.get('/movement/api/state').json['state']['settings']['calories'],2600)
     def test_daily_updates_and_checkin_roundtrip(self):
         entry={'id':'update1','text':'Walked ten minutes, then walked five minutes. Had two eggs.','time':'2026-12-03T18:00:00Z','walkingMinutes':15}
-        state={**STATE,'days':{'2026-12-03':{'journal':[entry],'updateDraft':'Next update draft','walkMinutes':15,'water':6,'pain':2,'energy':4,'sleep':'8','checks':{'end-check':True},'notes':'Comfortable walking'}}}
+        state={**STATE,'days':{'2026-12-03':{'journal':[entry],'updateDraft':'Next update draft','completedAt':{'end-check':'2026-12-03T22:00:00Z'},'walkMinutes':15,'water':6,'pain':2,'energy':4,'sleep':'8','checks':{'end-check':True},'notes':'Comfortable walking'}}}
         self.assertEqual(self.save(state).status_code,200)
         day=self.client.get('/movement/api/state').json['state']['days']['2026-12-03']
         self.assertEqual(day['journal'],[entry])
@@ -45,6 +45,7 @@ class MovementTests(unittest.TestCase):
         self.assertEqual(day['walkMinutes'],15)
         self.assertEqual(day['water'],6)
         self.assertTrue(day['checks']['end-check'])
+        self.assertEqual(day['completedAt']['end-check'],'2026-12-03T22:00:00Z')
 
     def test_adjusted_day_and_unknown_workout_reps_are_preserved(self):
         day={'planOverride':{'note':'Recovery after completed training','meals':[{'id':'lunch','time':'12:00','title':'Chicken','ingredients':[{'key':'chicken','qty':2}],'prep':'Poach','kcal':340,'protein':62,'carbs':0,'fat':8,'fiber':0}],'workout':{'title':'Recover','tag':'RECOVERY','duration':'No further lifting','cardio':20,'note':'Optional easy walk','exercises':[]}},'completedTraining':{'title':'Reported morning session','items':[{'name':'Deadlifts','detail':'225 lb, a few reps at 315 lb, then 135 lb. Sets and exact reps unknown.'}]}}

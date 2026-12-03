@@ -73,6 +73,7 @@ class Day(Model):
     completedTraining: Optional[CompletedTraining] = None
     journal: list[JournalEntry] = Field(default_factory=list,max_length=100)
     updateDraft: str = Field(default="",max_length=10000)
+    completedAt: dict[str,str] = Field(default_factory=dict,max_length=300)
     checks: dict[str,bool] = Field(default_factory=dict,max_length=300)
     logs: list[Food] = Field(default_factory=list,max_length=100)
     mealIntakes: dict[str,Food] = Field(default_factory=dict,max_length=20)

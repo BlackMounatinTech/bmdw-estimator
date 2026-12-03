@@ -28,3 +28,11 @@ A date can retain a `completedTraining` report (text preserves unknown sets/reps
 ## Grocery constraint
 
 Michael clarified on December 3, 2026: planned meals must use only his listed groceries. He does not currently have Greek yogurt. The base 30-day meal plan therefore excludes yogurt, oats, apples, bananas and mixed vegetables. It uses the listed eggs, meats, sardines, milk, bread, rice, potatoes, pasta, peas, bok choy, frozen blueberries, spreads, cheese, pantry ramen/KD/soup, and olive oil. The broader food-estimation dictionary can still recognize outside foods for logging; those are not required groceries. Shopping is optional restocking/supplies, not a requirement to buy new foods. KD can use his milk without butter.
+
+## Simple Today and dated history
+
+Today is now a compact checklist with four small totals, quick Update/Food/Check-in buttons, one next task, remaining short rows and a collapsed Done section. Meal, exercise, mobility and check-in details open on demand. Completing a meal retains its intake snapshot and a completion time; task details and updates persist in the selected date’s Log. No previously recorded data was deleted.
+
+Calendar is a real month grid, including dates before the plan started, with saved-entry markers and links into the dated Log. The full future 30-day plan remains behind an expandable section. Log contains training reports, consumed food, updates, check-ins, plan-adjustment notes and completion times. Legacy completions retain an unknown-time label.
+
+Verified in isolated browser storage: marking a meal advances the next task and records it in Log, updates/check-ins open only on demand, saved entries survive reload, Calendar opens December 1 as an empty historical date and December 3 with its record, and the phone layout has no horizontal overflow.

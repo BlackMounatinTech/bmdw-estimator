@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {todayTasks} from './lib/today-tasks';
 import {parseDailyUpdate} from './lib/daily-updates';
 import {workoutFor,mealsFor} from './lib/plan';
 import {blankDay,stateSchema} from './lib/model';
@@ -25,3 +26,14 @@ assert.equal(workoutFor(0).exercises.find(e=>e.id==='lateral')?.load,'10 lb per 
 assert.equal(workoutFor(0).exercises.find(e=>e.id==='pulldown')?.load,'70 lb on the stack');
 assert.equal(workoutFor(0).exercises.find(e=>e.id==='row')?.load,'30 lb per hand');
 console.log('Daily updates: walking sums, driving exclusion, planned-walk exclusion, food extraction, legacy defaults, and 30 days of simple workouts passed.');
+
+const taskDay=blankDay();
+const taskMeals=mealsFor(0,2600),taskWorkout=workoutFor(0);
+let tasks=todayTasks(taskDay,taskMeals,taskWorkout);
+assert.equal(tasks.find(t=>!t.done)?.id,'meal-pre');
+taskDay.checks['meal-pre']=true;taskDay.checks.gym=true;
+tasks=todayTasks(taskDay,taskMeals,taskWorkout);
+assert.equal(tasks.find(t=>!t.done)?.id,'meal-breakfast');
+assert.ok(tasks.find(t=>t.id==='gym')?.done);
+assert.equal(tasks.filter(t=>t.kind==='mobility').length,1);
+console.log('Compact tasks: date-specific completion, next-task ordering and grouped mobility passed.');
