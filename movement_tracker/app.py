@@ -12,7 +12,7 @@ from flask import Flask, jsonify, redirect, render_template_string, request, sen
 from pydantic import ValidationError
 from .models import Save
 
-VERSION = 'movement-render-20261203-v1'
+VERSION = 'movement-render-20261203-v2'
 BASE = Path(__file__).parent
 LOGIN = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Mickey’s Movement</title><meta name="theme-color" content="#133a30"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="{{url_for('static_file',filename='manifest.webmanifest')}}"><link rel="apple-touch-icon" href="{{url_for('static_file',filename='icon-180.png')}}"><style>body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#f6f8f5;color:#20332e;font:16px/1.6 Arial,sans-serif}main{background:white;border:1px solid #e5eae6;border-radius:16px;padding:30px;max-width:360px;margin:22px}h1{font-size:27px;letter-spacing:-1px;margin:0 0 12px}p{color:#64745f}label{display:block;margin-top:20px}input,button{font:inherit;box-sizing:border-box;width:100%;border-radius:8px;padding:12px}input{border:1px solid #cad6c4;margin:8px 0 16px}button{background:#235e45;color:#fff;border:0;cursor:pointer}.mark{background:#133a30;color:#d8f490;border-radius:12px;width:48px;height:48px;display:grid;place-items:center;font-weight:bold;font-size:30px;margin-bottom:22px}.error{color:#9c493b}small{display:block;color:#71846a;margin-top:18px;font-size:14px}</style></head><body><main><div class="mark">M·</div><h1>Mickey’s Movement</h1><p>Your food, training and movement plan, saved across your devices.</p>{% if error %}<p role="alert" class="error">{{error}}</p>{% endif %}<form method="post"><input type="hidden" name="csrf" value="{{csrf}}"><label for="password">Existing estimator password</label><input id="password" name="password" type="password" autocomplete="current-password" required><button>Open my tracker</button></form><small>Sign in once on each device. Add this page to your Home Screen for quick access.</small></main></body></html>'''
 
@@ -36,7 +36,7 @@ def create_app(data_dir=None,password=None):
 
     @app.before_request
     def protect():
-        if request.path=='/healthz' or request.path.startswith('/static/'):
+        if request.path in ('/healthz','/static/manifest.webmanifest','/static/icon-180.png','/static/icon-192.png','/static/icon-512.png'):
             return
         if not password:return 'Movement is not configured: set the existing estimator password.',503
         session.setdefault('csrf',secrets.token_hex(24))

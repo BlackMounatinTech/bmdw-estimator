@@ -26,6 +26,8 @@ class MovementTests(unittest.TestCase):
     def test_auth_assets_and_mount(self):
         self.assertEqual(self.client.get('/movement/api/state').status_code,401)
         self.assertEqual(self.client.get('/movement/').status_code,302)
+        self.assertEqual(self.client.get('/movement/static/app.js').status_code,302)
+        self.assertEqual(self.client.get('/movement/static/icon-180.png').status_code,200)
         self.assertEqual(self.client.get('/movement/healthz').json['status'],'ok')
         self.login()
         self.assertIn('static/app.js',self.client.get('/movement/').text)
