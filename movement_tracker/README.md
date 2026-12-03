@@ -36,3 +36,11 @@ Today is now a compact checklist with four small totals, quick Update/Food/Check
 Calendar is a real month grid, including dates before the plan started, with saved-entry markers and links into the dated Log. The full future 30-day plan remains behind an expandable section. Log contains training reports, consumed food, updates, check-ins, plan-adjustment notes and completion times. Legacy completions retain an unknown-time label.
 
 Verified in isolated browser storage: marking a meal advances the next task and records it in Log, updates/check-ins open only on demand, saved entries survive reload, Calendar opens December 1 as an empty historical date and December 3 with its record, and the phone layout has no horizontal overflow.
+
+## Time-aware next instruction and Workout dropdown
+
+The Today instruction uses the live Vancouver clock, selected date, consumed meals, recorded workout, walking minutes and knee check-in. It refreshes every 30 seconds and on focus, and advances the currently viewed live day at midnight. Completed training does not trigger another lifting session. Meals use the current time window rather than requiring old unlogged meals to be eaten again. Optional snacks do not block later walking indefinitely. Short walking suggestions use the remaining daily minutes, cap one suggested walk at ten minutes, and are suppressed for the knee-flare setting or elevated knee discomfort. This is plan guidance, not a diagnosis or a live coaching service.
+
+A collapsed Workout section shows the reported completed movements, or each planned lift’s set progress, reps and trial/recorded load. Full exercise details remain available on demand. Selecting Today in navigation returns to the actual live day after browsing history.
+
+Domain checks cover meal-to-recovery transitions, short remaining walks, no extra walk after the goal, knee limits, evening routines and historical/future dates. Browser clock tests verified that completing the meal yields recovery until the next meal, a 12:30 time transition changes the prompt without reloading, and a knee check-in changes it to recovery. Simulated test records remained in isolated preview storage.
