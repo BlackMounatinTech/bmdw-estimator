@@ -6,6 +6,8 @@ export const foodLogSchema = z.object({
   replaces: z.string().max(100).optional(),
 });
 export const daySchema = z.object({
+  journal: z.array(z.object({id:z.string().max(100),text:z.string().min(1).max(10000),time:z.string().max(80),walkingMinutes:z.number().min(0).max(600)})).max(100).default([]),
+  updateDraft: z.string().max(10000).default(""),
   checks: z.record(z.boolean()).default({}), logs: z.array(foodLogSchema).max(100).default([]),
   mealIntakes: z.record(foodLogSchema).default({}),
   loads: z.record(z.string().max(100)).default({}), notes: z.string().max(10000).default(""),

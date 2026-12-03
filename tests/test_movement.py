@@ -35,6 +35,17 @@ class MovementTests(unittest.TestCase):
         bad={**STATE,'settings':{**STATE['settings'],'calories':900}}
         self.assertEqual(self.save(bad,1).status_code,400)
         self.assertEqual(self.client.get('/movement/api/state').json['state']['settings']['calories'],2600)
+    def test_daily_updates_and_checkin_roundtrip(self):
+        entry={'id':'update1','text':'Walked ten minutes, then walked five minutes. Had two eggs.','time':'2026-12-03T18:00:00Z','walkingMinutes':15}
+        state={**STATE,'days':{'2026-12-03':{'journal':[entry],'updateDraft':'Next update draft','walkMinutes':15,'water':6,'pain':2,'energy':4,'sleep':'8','checks':{'end-check':True},'notes':'Comfortable walking'}}}
+        self.assertEqual(self.save(state).status_code,200)
+        day=self.client.get('/movement/api/state').json['state']['days']['2026-12-03']
+        self.assertEqual(day['journal'],[entry])
+        self.assertEqual(day['updateDraft'],'Next update draft')
+        self.assertEqual(day['walkMinutes'],15)
+        self.assertEqual(day['water'],6)
+        self.assertTrue(day['checks']['end-check'])
+
     def test_data_and_session_secret_survive_app_restart(self):
         example={**STATE,'days':{'2026-12-03':{'checks':{'meal-pre':True},'notes':'Local test record','water':2}}}
         self.assertEqual(self.save(example).status_code,200)

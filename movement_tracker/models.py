@@ -16,7 +16,15 @@ class Food(Model):
     source: str = Field(default='Manual estimate',max_length=1000)
     replaces: Optional[str] = Field(default=None,max_length=100)
 
+class JournalEntry(Model):
+    id: str = Field(max_length=100)
+    text: str = Field(min_length=1,max_length=10000)
+    time: str = Field(max_length=80)
+    walkingMinutes: float = Field(ge=0,le=600)
+
 class Day(Model):
+    journal: list[JournalEntry] = Field(default_factory=list,max_length=100)
+    updateDraft: str = Field(default="",max_length=10000)
     checks: dict[str,bool] = Field(default_factory=dict,max_length=300)
     logs: list[Food] = Field(default_factory=list,max_length=100)
     mealIntakes: dict[str,Food] = Field(default_factory=dict,max_length=20)

@@ -100,40 +100,31 @@ export type Exercise={id:string;name:string;sets:number;reps:string;rest:number;
 const e=(id:string,name:string,sets:number,reps:string,rest:number,load:string,cue:string):Exercise=>({id,name,sets,reps,rest,load,cue});
 export type Workout={title:string;tag:string;duration:string;exercises:Exercise[];cardio:number;note:string};
 const sessions:Workout[]=[
- {title:"Upper body · push & pull",tag:"STRENGTH A",duration:"55–65 min",cardio:20,note:"Leave 2–3 clean reps in reserve. Superset accessories only if your breathing has settled.",exercises:[
- e("bench","Dumbbell bench press",3,"8–10",120,"25–40 lb / hand, or lighter","Feet stable; controlled lower, no bouncing."),
- e("row","Chest-supported dumbbell row",3,"10–12",90,"20–35 lb / hand, or lighter","Support the chest; elbows toward hips."),
- e("pulldown","Lat pulldown",3,"10–12",90,"50–80 lb stack, or lighter","Different machines vary. Pull to upper chest without swinging."),
- e("press","Seated dumbbell shoulder press",2,"8–10",90,"15–25 lb / hand, or lighter","Back supported; stop before form changes."),
- e("lateral","Lateral raise",2,"12–15",60,"5–12 lb / hand","Soft elbows; no momentum."),
- e("deadbug","Dead bug",2,"6–8 / side",45,"Bodyweight","Slow exhale, low back stable; comfortable knee position.") ]},
- {title:"Deadlift & posterior chain",tag:"STRENGTH B",duration:"55–65 min",cardio:15,note:"Warm up with 3–4 progressively heavier practice sets. No maxes. Elevate the bar if setup requires painful knee bending.",exercises:[
- e("deadlift","Deadlift from comfortable height",3,"5",180,"65–95 lb total to assess, then calibrate","Example only: use a lighter bar or high handles if needed. Brace, bar close, stop with 3 reps in reserve. No pain."),
- e("bridge","Glute bridge",3,"10–12",90,"Bodyweight; optional 10–25 lb","Choose a foot position that keeps knees comfortable; do not force bend."),
- e("curl","Standing hamstring curl",2,"10 / side",60,"Bodyweight","Hold support; bend only through a comfortable range."),
- e("calf","Supported calf raise",3,"12–15",60,"Bodyweight","Two legs; slow lower; hold a rail."),
- e("pallof","Standing Pallof press",2,"10 / side",60,"10–20 lb cable, or light band","Brace gently; resist rotation without twisting the knees.") ]},
- {title:"Easy engine & mobility",tag:"ACTIVE RECOVERY",duration:"30–40 min",cardio:30,note:"Comfortable flat walking, split into 10-minute blocks if preferred. You should be able to speak full sentences. No running while symptoms are unresolved.",exercises:[]},
- {title:"Upper body · build & carry",tag:"STRENGTH C",duration:"50–60 min",cardio:20,note:"Challenge the muscles, keep your form. The optional evening session is an easy walk, not a second lifting session.",exercises:[
- e("incline","Incline dumbbell press",3,"8–12",120,"20–35 lb / hand, or lighter","Use a modest bench incline; slow lower."),
- e("cable-row","Seated cable row",3,"10–12",90,"40–70 lb stack, or lighter","Sit tall; no leaning backward to finish a rep."),
- e("facepull","Cable face pull",2,"12–15",60,"10–25 lb stack","Light, controlled; elbows comfortable."),
- e("bicep","Dumbbell curl",2,"10–12",60,"10–20 lb / hand","Keep upper arms still."),
- e("tricep","Triceps pressdown",2,"10–12",60,"15–30 lb stack","Elbows still; controlled return."),
- e("carry","Farmer carry",3,"30 sec",60,"20–35 lb / hand, or lighter","Flat clear path; short comfortable strides; no limping.") ]},
- {title:"Hinge, stability & control",tag:"STRENGTH D",duration:"45–55 min",cardio:15,note:"Comfortable range beats depth. A shallow sit-to-stand is optional; skip it if it causes any knee pain.",exercises:[
- e("rdl","Dumbbell Romanian deadlift",3,"8–10",120,"15–30 lb / hand, or lighter","Hips back, slight soft knees. Stop the descent before back rounds."),
- e("stand","High-box sit-to-stand · optional",2,"6–8",90,"Bodyweight, supported","Use a high firm bench/rail, shallow pain-free bend. Omit if sore or uncertain; do not chase depth."),
- e("abduct","Standing hip abduction",2,"12 / side",60,"Bodyweight or light band","Hold rail; move leg to side without leaning."),
- e("calf2","Supported calf raise",2,"12–15",60,"Bodyweight","Two legs; comfortable range."),
- e("core","Standing cable anti-rotation hold",3,"20 sec / side",60,"Light band / 10 lb cable","Soft knees, upright posture; no loaded twisting.") ]},
- {title:"Long easy walk",tag:"OUTSIDE DAY",duration:"40–50 min",cardio:40,note:"Choose flat terrain this month; descents and uneven hikes can flare knees. Split into 2–3 walks. Reduce to your usual pain-free amount if this is a jump in volume.",exercises:[]},
- {title:"Recover & reset",tag:"RECOVERY",duration:"20–30 min",cardio:20,note:"Easy movement, meal prep, and an early night. No make-up workouts or punishment cardio.",exercises:[]},
+ {title:"Upper body · chest, back & shoulders",tag:"UPPER A",duration:"35–45 min",cardio:20,note:"Four movements. Finish all sets of one lift before the next. Chest and back first, lateral raises last; presses and pulls also train your arms.",exercises:[
+ e("bench","Dumbbell bench press",3,"8–10",120,"30 lb per hand","Chest + triceps. Feet stable; lower under control."),
+ e("row","Chest-supported dumbbell row",3,"10–12",90,"30 lb per hand","Back + biceps. Chest supported; pull elbows toward hips."),
+ e("pulldown","Lat pulldown",3,"10–12",90,"70 lb on the stack","Lats + biceps. Machine stacks differ; no swinging."),
+ e("lateral","Lateral raise",2,"12–15",60,"10 lb per hand","Side shoulders. No swinging; lower to 5 lb if you shrug or lose control.") ]},
+ {title:"Lower body · deadlift & glutes",tag:"LOWER A",duration:"30–40 min",cardio:15,note:"Three movements. Warm up with light practice sets before deadlifts. Use a raised bar or high handles if the setup requires painful knee bending.",exercises:[
+ e("deadlift","Deadlift from comfortable height",3,"5",180,"95 lb total, including the bar","Posterior chain. Assess with 45–65 lb first; only use 95 lb if pain-free and you have 3 clean reps left. No maxes."),
+ e("bridge","Glute bridge",3,"10–12",90,"Bodyweight to start","Glutes. Choose a knee-comfortable foot position. Add a 10–25 lb dumbbell only after comfortable bodyweight sets."),
+ e("calf","Supported calf raise",3,"12–15",60,"Bodyweight, both legs","Calves. Hold a rail; slow lower; stay in a comfortable range.") ]},
+ {title:"Easy walk & mobility",tag:"ACTIVE RECOVERY",duration:"25–35 min",cardio:30,note:"Comfortable flat walking, split into short blocks. No lifting today. You should be able to speak full sentences.",exercises:[]},
+ {title:"Upper body · press, row & shoulders",tag:"UPPER B",duration:"30–40 min",cardio:20,note:"Three movements. Incline press, one row, one shoulder press. Chest, back and shoulders get a second weekly exposure; arms work during the presses and row.",exercises:[
+ e("incline","Incline dumbbell press",3,"8–10",120,"30 lb per hand","Upper chest + triceps. Modest incline; control the lowering."),
+ e("cable-row","Seated cable row",3,"10–12",90,"60 lb on the stack","Back + biceps. Stay tall; do not lean backward to finish."),
+ e("press","Seated dumbbell shoulder press",2,"8–10",90,"20 lb per hand","Shoulders + triceps. Back supported; no arching or grinding.") ]},
+ {title:"Lower body · hinge, control & core",tag:"LOWER B",duration:"25–35 min",cardio:15,note:"Three movements. Keep the sit-to-stand shallow and optional while your knees are being assessed. Comfortable control matters more than depth.",exercises:[
+ e("rdl","Dumbbell Romanian deadlift",3,"8–10",120,"25 lb per hand","Hamstrings + glutes. Hips back, soft knees; stop before your back rounds."),
+ e("stand","High-box sit-to-stand · optional",2,"6–8",90,"Bodyweight with support","Quads + glutes. High firm bench, rail support and shallow pain-free range. Skip if painful."),
+ e("core","Standing cable anti-rotation hold",3,"20 sec / side",60,"10 lb cable or light band","Core. Soft knees; hold steady without twisting.") ]},
+ {title:"Long easy walk",tag:"OUTSIDE DAY",duration:"35–45 min",cardio:40,note:"Flat terrain, comfortable pace. Split into 2–3 walks; use your usual pain-free volume if this is a jump.",exercises:[]},
+ {title:"Recover & reset",tag:"REST & RESET",duration:"15–25 min",cardio:20,note:"Easy movement and meal prep. No make-up lifting or punishment cardio.",exercises:[]},
 ];
 export function workoutFor(index:number,kneeMode=false):Workout {
-  const week=Math.min(4,Math.floor(index/7)+1), s=sessions[((index%7)+7)%7];
-  if(kneeMode) return {title:"Knee flare · reduced day",tag:"ADAPTED",duration:"20–35 min",cardio:0,note:"Skip painful lower-body work and walking today. If otherwise well, do seated upper-body exercises below at an easy effort. With new swelling, locking, giving way or inability to bear weight, stop and seek care.",exercises:sessions[0].exercises.slice(0,3).map(x=>({...x,sets:2,load:"Light; at least 4 reps in reserve"}))};
-  return {...s,cardio:week===1?Math.max(10,s.cardio-5):week===4?Math.max(10,s.cardio-5):s.cardio,exercises:s.exercises.map(x=>({...x,sets:week===1?Math.min(2,x.sets):week===4?Math.max(1,x.sets-1):x.sets}))};
+ const week=Math.min(4,Math.floor(index/7)+1),s=sessions[((index%7)+7)%7];
+ if(kneeMode)return {title:"Knee flare · reduced upper body",tag:"ADAPTED",duration:"20–30 min",cardio:0,note:"Skip painful lower-body work. If otherwise well, these seated/supported lifts are optional at easy effort. New swelling, locking or giving way needs assessment.",exercises:sessions[0].exercises.slice(0,3).map(x=>({...x,sets:2,load:"Use less than the suggested start; 4 reps in reserve"}))};
+ return {...s,cardio:week===1||week===4?Math.max(10,s.cardio-5):s.cardio,exercises:s.exercises.map(x=>({...x,sets:week===1?Math.min(2,x.sets):week===4?Math.max(1,x.sets-1):x.sets}))};
 }
 export const mobility=[
  {id:"warm",name:"Easy warm-up",detail:"3–5 min flat walking, only if comfortable. A bike is optional only if its pedalling range is pain-free."},
@@ -153,6 +144,7 @@ export const shopping=[
  {id:"physio",name:"Book a knee assessment",amount:"Physio or clinician",why:"Limited range and multi-day flares deserve an assessment before deeper loading or returning to running."},
 ];
 export const sources=[
+ {title:"ACSM · 2026 resistance training guidance",url:"https://acsm.org/resistance-training-guidelines-update-2026/",note:"Consistency and progressive work on major muscle groups matter more than complex exercise menus. This app uses a repeatable upper/lower split, 3–4 movements per lifting day and recovery days. Starting weights are estimates, not prescriptions based on bodyweight."},
  {title:"CDC · steady weight loss",url:"https://www.cdc.gov/healthy-weight-growth/losing-weight/index.html",note:"General guidance favours gradual loss; your 300–500 kcal target is more modest than a rapid cut."},
  {title:"NIDDK · Body Weight Planner",url:"https://www.niddk.nih.gov/bwp",note:"Maintenance depends on age, sex and activity. All targets here are starting estimates."},
  {title:"ISSN · protein and exercise",url:"https://pmc.ncbi.nlm.nih.gov/articles/PMC5477153/",note:"The 180 g goal is about 2 g/kg at 200 lb, to support resistance training."},

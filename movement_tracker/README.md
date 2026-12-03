@@ -12,3 +12,11 @@ Mounted at `/movement/` on the existing BMDW Render service. Uses the same Gunic
 Frontend source is in `frontend/`; compiled assets are committed under `static/` so the existing Python-only Render build is unchanged. To rebuild: `cd frontend && npm ci && npm run build`. The original app’s nutrition and workout domain logic is retained. Dictation uses browser speech recognition where available or the phone keyboard microphone; this is not a live AI nutrition database.
 
 Validation: isolated public access, CSRF, state validation, revision conflict, URL mounting and app-restart persistence tests; existing Notes regression tests; production frontend build. Test records use separate temporary storage.
+
+## Daily capture and simple workouts (December 3, 2026)
+
+Daily updates sit immediately below the totals, beside the end-of-day water/knee/energy/sleep check-in. Typed or dictated drafts and saved journal entries belong to each calendar date. A reviewable walking-minute suggestion can be added when saving an update; food requires the existing explicit calorie review and is not automatically counted. Existing records load with empty journal/draft defaults. Continuous speech events append only new final fragments; actual microphone support depends on the device.
+
+Strength days now use 3–4 movements and visible trial starting loads, with a dated upper/lower split. ACSM’s 2026 guidance is linked in the Plan guide. Bodyweight alone does not determine lifting capacity; effort, technique and knee response govern progression.
+
+Domain checks: bundle `frontend/checks.ts` with the installed esbuild using `--bundle --platform=node --format=esm` and run the output with Node. Covers walking sums, future-walk/driving exclusions, food extraction, legacy defaults and all 30 simple sessions. Python round-trip tests cover journal, drafts, walking and check-in fields. Local browser checks cover top placement, saved updates and drafts, date separation, reviewed food, walking totals, check-ins, visible weights and mobile width. Dictation event handling was checked with a simulated recognizer; real hardware remains a device check.
