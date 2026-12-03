@@ -11,7 +11,7 @@ from flask import Flask, jsonify, request, send_from_directory, session
 from pydantic import BaseModel, Field, ConfigDict, ValidationError, field_validator
 from .config import DEFAULT_PROFILE
 
-VERSION='vision-game-20261203-v1'
+VERSION='vision-game-20261203-v2'
 BASE=Path(__file__).parent
 class Model(BaseModel):
     model_config=ConfigDict(extra='ignore')

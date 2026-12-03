@@ -1,4 +1,4 @@
-const CACHE='mickeys-vision-shell-v1';
+const CACHE='mickeys-vision-shell-v2';
 const ROOT='/vision/';
 const CORE=[ROOT,ROOT+'static/app.css',ROOT+'static/app.js',ROOT+'static/manifest.webmanifest',ROOT+'static/icon-180.png',ROOT+'static/icon-192.png',ROOT+'static/icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting())));
